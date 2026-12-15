@@ -13,7 +13,7 @@ var Journal = ((M,G)=>{
     define_rule:c.replace?'Edit user axiom':'Define user axiom',remove_rule:'Remove user axiom',rename_theory:'Name theory',merge_theory:'Import theory',edit_generator:'Edit generator',delete_symbol:'Delete symbol',
     set_structures:'Choose structures',define_map:'Define structural maps',dagger:'Take dagger',decorate:c.kind==='twist'?'Insert twist':'Insert pivotal map',
     object:'Define object',generator:'Define morphism',style:'Edit symbol',add:'Place '+c.kind,
-    shape_turn:'Shape a bend',join_duals:'Join adjacent dual ends',specialize:'Create a typed variant',curve:'Change curve style',bend_wire:'Bend strand · '+c.mode,connect:'Connect wire',move:'Move selection',reshape:'Shape wire',pull:'Pull wire',flip:'Flip crossing',types:'Change crossing types',
+    shape_turn:'Shape a bend',join_duals:'Join adjacent dual ends',specialize:'Create a typed variant',curve:'Change curve style',bend_wire:c.around?'Continue rotation · '+c.around:'Bend strand · '+c.mode,connect:'Connect wire',move:'Move selection',reshape:'Shape wire',pull:'Pull wire',flip:'Flip crossing',types:'Change crossing types',
     remove:'Delete selection',order:'Reorder boundary',title:'Rename diagram',load:c.source==='history'?'Restore history snapshot':c.source==='tensor'?'Place beside · tensor':c.source==='compose'?'Attach below · composition':'Open diagram'
   }[c.type]||'Edit diagram');
   function batchLabel(commands){

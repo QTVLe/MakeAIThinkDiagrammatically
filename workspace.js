@@ -143,11 +143,10 @@ function updateContext(){
       if(n.pivot)html+=btn('positionSource','layout',M.wire(d,n.pivot[0])?'Position':'Repair position','Choose a live strand or initial row');
       if(!n.pivot&&loneState(d)===n)html+=btn('placeState','layout',n.sourceAt===undefined?'Choose gap':'Gap '+(n.sourceAt+1),'Set the position of this state among the inputs');
     }
-    else if(n)html=`<span class="tag">${esc(M.label(d,n.object))}</span>`+btn('bend','wire','Bend');
+    else if(n)html=`<span class="tag">${esc(M.label(d,n.object))}</span>`;
     else if(selected.length===1){
       const w=M.wire(d,selected[0]);
       if(d.math.generators.some(g=>Editing.canInsert(d,w,g)))html+=btn('insertPicker','plus','Insert','Insert a matching morphism');
-      html+=btn('bend','wire','Bend');
       if(w&&report.issues.some(i=>i.ids.includes(w.id)))html+=btn('helpStrand','issue','Repair…','See the problem and preview a repair');
       else if(w&&d.geometry.wires[w.id].bends.length)html+=btn('smooth','wire','Clear bends','Remove hand-drawn bends and keep both endpoints fixed');
     }

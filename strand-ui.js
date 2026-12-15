@@ -28,7 +28,7 @@ var StrandUI=(()=>{
     modal('Canvas preferences',
       '<div class="row"><span>Appearance</span><button type="button" class="outline" id="toggleTheme"></button></div>'+
       check('over','Pull a strand over','A clean crossing becomes an explicit braid. The strand you pull passes over. Double-click it to flip. Hold Alt for an unresolved sketch.')+
-      check('turns','Bend around a dual','A U-turn creates a typed cup or cap. Join neighboring dual outputs or inputs by dragging one tip onto the other. Left and right duals stay distinct. Hold Alt to sketch freely.')+
+      check('turns','Bend around a dual','Pull an end around to make a cup or cap. Continue outward for a snake. Rotate across its neighbor for another dual and an explicit crossing. Hold Alt to sketch freely.')+
       '<p>Compatible ends snap together. A type change always asks first. Each accepted gesture is one undo step.</p>'+
       '<div class="actions">'+btn('close','','Done','','primary')+'</div>');
     const label=()=>$('#toggleTheme').textContent=settings.theme==='dark'?'Dark · switch to light':'Light · switch to dark';
@@ -199,7 +199,7 @@ var StrandUI=(()=>{
       if(M.boundary(b))return 'The loose output must end below '+workingTitle(d,a)+'. Drag it down, or preview a repair.';
       return 'Move '+workingTitle(d,b)+' below '+workingTitle(d,a)+'. Clearing bends alone leaves both ports where they are.';
     }
-    if(G.retrace(G.points(d,w)).first)return 'This strand doubles back between its ports. Preview a repair to relax the kink. Choose Bend for a typed cup or cap.';
+    if(G.retrace(G.points(d,w)).first)return 'This strand doubles back between its ports. Preview a repair to relax the kink. Pull an end around to create a typed turn.';
     return 'Review the proposed path. Removing hand-drawn bends leaves both ports where they are.';
   }
   function wireHelp(id){
@@ -330,7 +330,7 @@ var StrandUI=(()=>{
   }
   function choice(b){
     try{
-      const {mode,wire,side}=b.dataset,cmd={type:'bend_wire',mode,wire,side};
+      const {mode,wire,side}=b.dataset,cmd=Duals.gestureCommand(s.doc,{type:'bend_wire',mode,wire,side},settings.over);
       const plan=Duals.plan(s.doc,cmd);
       previewBatch(plan.title,'The arrow direction and the order of dual objects are recorded explicitly.',[cmd],plan.keys,'Add bend');
     }catch(e){$('#error').textContent=e.message;}
@@ -384,7 +384,7 @@ var StrandUI=(()=>{
     if(preferred&&preferred!==side&&span<46)options.push(preferred);
     if(span*view.z<13&&!preferred)options.push(side==='left'?'right':'left');
     for(const name of options){
-      const cmd={type:'bend_wire',mode,side:name,wire:w.id,span:Math.max(46,span),...(src?{tipY:q.y}:{})};
+      const cmd=Duals.gestureCommand(d,{type:'bend_wire',mode,side:name,wire:w.id,span:Math.max(46,span),...(src?{tipY:q.y}:{})},settings.over);
       try{
         const plan=Duals.plan(d,cmd);
         if(Rules.sound(plan.after).status!=='derived')continue;

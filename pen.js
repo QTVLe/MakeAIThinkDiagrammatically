@@ -192,7 +192,7 @@ var Pen=(()=>{
       const auto=Strands.over(d,commands,id);
       if(auto)return auto;
     }
-    return {commands,keys:[id],title:monotone?(drop.length?'Joined strand':'Drew '+M.label(d,object)):'Exploratory stroke · use Bend for an explicit dual'};
+    return {commands,keys:[id],title:monotone?(drop.length?'Joined strand':'Drew '+M.label(d,object)):'Sketch · pull an end back for a typed turn'};
   }
   function finish(g,ms,free){
     if(!g.moved||g.ink.length<2)return false;
@@ -214,7 +214,8 @@ var Pen=(()=>{
           const a=g.anchor,cap=a.side==='to',end=ps.at(-1),height=cap?1:-1;
           const y=Math.max(...ps.map(p=>p.y*height)),span=Math.abs(end.x-g.p.x);
           if(span*view.z>=42&&(y-Math.max(g.p.y*height,end.y*height))*view.z>60){
-            const c={type:'bend_wire',mode:cap?'cap':'cup',wire:a.w.id,side:end.x<g.p.x?'left':'right',span};
+            const c=Duals.gestureCommand(d,{type:'bend_wire',mode:cap?'cap':'cup',wire:a.w.id,side:end.x<g.p.x?'left':'right',span,
+              apex:height*y,tipY:end.y},StrandUI.settings.over);
             const bend=Duals.plan(d,c);Rules.apply(d,c);
             plan={commands:[c],keys:bend.keys,turn:true,title:bend.title};
           }
