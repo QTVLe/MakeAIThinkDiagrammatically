@@ -327,6 +327,12 @@ var Rules=((M,G)=>{
       ensure(list.length===1,'Each change of structure or derived operation is a separate construction.');
       return ext.change(d,list[0],{sound});
     }
+    if(list.some(c=>c.type==='draw_bends')){
+      ensure(list.length===1,'Draw one continuous stroke at a time.');
+      const {after}=duals.drawBends(d,list[0]),result=sound(after);
+      ensure(result.status==='derived',result.reason+' The stroke was not added.');
+      return after;
+    }
     if(list.some(c=>c.type==='pull_braid')){
       ensure(list.length===1,'Shape one crossing at a time.');
       const {id,dx,dy}=list[0];
@@ -377,6 +383,10 @@ var Rules=((M,G)=>{
     ensure(graph.status==='derived',graph.reason);
     const rule=candidates(d,graph).find(r=>r.id===list[0].id);
     ensure(rule,'No such checked rewrite applies at this revision');
+    if(list[0].focus!==undefined){
+      ensure(rule.rule==='snake'&&rule.ids.includes(list[0].focus),'Choose the cup or cap being pulled.');
+      rule.focus=list[0].focus;
+    }
     const document=transform(d,rule);
     return {document,checked:rule,proof:verify.prove(d,document,rule)};
   }

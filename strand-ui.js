@@ -113,10 +113,11 @@ var StrandUI=(()=>{
       return {peer,r,fraction:arc.progress(peer),distance:Math.abs(d.geometry.nodes[peer].x-q.x)};
     }).sort((a,b)=>a.distance-b.distance);
     const choice=options[0];
-    if(choice&&choice.fraction>(g.straight?.id===choice.r.id ? .68 : .79)){
+    const returning=choice&&g.straight?.id===choice.r.id;
+    if(choice&&choice.fraction>(arc.gather?(returning?.90:.93):(returning?.68:.79))){
       const r=choice.r;
       if(g.straight?.id!==r.id){
-        const command={type:'rewrite',id:r.id},out=Rules.apply(d,command);
+        const command={type:'rewrite',id:r.id,...(arc.gather?{focus:id}:{})},out=Rules.apply(d,command);
         g.straight={id:r.id,commands:[command],keys:[],after:out.document,
           title:'Straightened · snake identity',checked:true};
       }

@@ -336,7 +336,7 @@ class Room {
         if(a.revision!==undefined)this.checkRevision(a.revision);
         return {...head,...Rules.decide(comparable(a.source||this.doc),comparable(a.target)),scope:'free '+Kernel.describe(Kernel.signature(Verify.signature((a.source||this.doc).math)))+' theory'};
       }
-      case 'apply_rewrite':return this.propose({...a,action:{type:'edit',commands:[{type:'rewrite',id:a.id}]}});
+      case 'apply_rewrite':return this.propose({...a,action:{type:'edit',commands:[{type:'rewrite',id:a.id,...(a.focus!==undefined?{focus:a.focus}:{})}]}});
       case 'highlight_elements':return this.highlight(a);
       case 'edit_diagram':
         ensure(!a.commands?.some(Theory.isCustom),'Use define_rule or apply_rule for user equations. Other theory changes are made by the human.');
