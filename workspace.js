@@ -146,7 +146,9 @@ function updateContext(){
     else if(selected.length===1){
       const w=M.wire(d,selected[0]);
       if(d.math.generators.some(g=>Editing.canInsert(d,w,g)))html+=btn('insertPicker','plus','Insert','Insert a matching morphism');
-      html+=btn('bend','wire','Bend')+btn('smooth','wire','Reset curve');
+      html+=btn('bend','wire','Bend');
+      if(w&&report.issues.some(i=>i.ids.includes(w.id)))html+=btn('helpStrand','issue','Repair…','See the problem and preview a repair');
+      else if(w&&d.geometry.wires[w.id].bends.length)html+=btn('smooth','wire','Clear bends','Remove hand-drawn bends and keep both endpoints fixed');
     }
     else html=`<span class="tag">${selected.length} selected</span>`;
     const ext=d.math.structure;
@@ -511,17 +513,25 @@ function flip(k=selected[0]){
 }
 function resolveCross(i){
   const h=report.hits[i];
+  if(h?.convertible){
+    const difficult=report.badWires.has(h.a)||report.badWires.has(h.b)||
+      report.hits.some(p=>p!==h&&p.a===h.a&&p.b===h.b);
+    if(difficult)return StrandUI.crossingRepair(h);
+    try{G.promote(doc(),h,1);}catch{return StrandUI.crossingRepair(h);}
+  }
   if(!h?.convertible){
     if(h&&Strands.repair(doc(),[h.a,h.b]))return StrandUI.repair([h.a,h.b]);
     if(drawer!=='status')toggleDrawer('status');
     if(h){select([h.a,h.b]);fit([h.a,h.b]);}
-    message('Pull the marked strand clear of the crossing. Select the strand and choose Smooth to remove its bends.',5600);return;
+    message('Pull the marked strand away from the crossing. Select the wire and choose Repair to check for a safe layout.',5600);return;
   }
+  const held=s.revision;
   modal('Resolve intersection',`<p>This is a geometric intersection. Choose how the left incoming strand crosses the other.</p>
    <div class="crossings choice">${[1,-1].map(sign=>`<button type="button" class="tile" data-promote="${sign}">${V.braidIcon(sign)}Left ${sign===1?'over':'under'}</button>`).join('')}</div>
    <div class="actions">${btn('close','','Leave unresolved')}</div>`);
   $$('[data-promote]').forEach(b=>b.onclick=()=>{
     try{
+      M.ensure(s.revision===held,'The board changed. Reopen the crossing.');
       const sign=Number(b.dataset.promote),cs=G.promote(doc(),h,sign);
       const chosen=cs.find(c=>c.type==='connect'&&c.to[0]===cs[1].id&&c.to[1]===(sign===1?0:1));
       const plan=Strands.over(doc(),[],chosen.id,{explicit:true});
@@ -532,7 +542,10 @@ function resolveCross(i){
         if(edit(cs,[cs[1].id]))dialog.close();
       }
     }
-    catch(e){$('#error').textContent=e.message;}
+    catch(e){
+      if(s.revision===held)return StrandUI.crossingRepair(h);
+      $('#error').textContent=e.message;
+    }
   });
 }
 'use strict';
@@ -847,6 +860,9 @@ function startGesture(e) {
     if(onBoard)target=document.elementFromPoint(e.clientX,e.clientY)||board;
   }
   if(tile && narrow())togglePalette(false);
+  if(onBoard&&target.closest('[data-fix-wire]')){
+    e.preventDefault();return StrandUI.wireHelp(target.closest('[data-fix-wire]').dataset.fixWire);
+  }
   if(onBoard && target.closest('[data-hit]'))return resolveCross(+target.closest('[data-hit]').dataset.hit);
   e.preventDefault();
   board.focus({preventScroll:true});
@@ -923,6 +939,7 @@ function trackGesture(e){
     case 'marquee':marquee(g,q);break;
     case 'move':
       g.commands=moveCommands(d,selected,dx,dy);
+      if(!e.altKey&&StrandUI.settings.turns)g.commands=Strands.carry(d,g.commands);
       g.rewrite=e.altKey?null:dropTarget(g,d,dx,dy);
       Lab.showDrag(g,d,e.altKey);
       break;

@@ -199,6 +199,121 @@ var Strands=((M,G,Editing,Rules)=>{
     }
     return null;
   }
+  // When a structural turn is dragged past its own loose ends, keep
+  // those leads on the appropriate side. Fixed processes are never moved.
+  function carry(d,moves){
+    if(moves.length!==1)return moves;
+    const c=moves[0],n=node(d,c.id);
+    if(n?.kind!=='box'||!signature(d,n).bend)return moves;
+    const p=d.geometry.nodes[n.id],cap=signature(d,n).bend==='cap';
+    const lead=cap?'from':'to',arc=opposite(lead),sign=cap?-1:1,extra=[];
+    for(const i of [0,1]){
+      const w=connected(d,arc,[n.id,i]);
+      if(!w||!boundary(node(d,w[lead][0])))continue;
+      const id=w[lead][0],b=d.geometry.nodes[id];
+      if(b.tip)continue;
+      if((b.y-c.y)*sign-p.height/2>=24)continue;
+      extra.push({type:'move',id,x:b.x,y:c.y+sign*(p.height/2+24)});
+    }
+    if(!extra.length)return moves;
+    const result=[...moves,...extra];
+    const placed=M.apply(d,result);
+    for(const c of extra){
+      const w=connected(placed,lead,[c.id,0]),ps=G.points(placed,w);
+      if(G.retrace(ps).first)result.push({type:'reshape',id:w.id,bends:G.ease(ps)});
+    }
+    return result;
+  }
+  // Resolve an intentional pair of wires even if the drawn heights are
+  // unusable. Enumerate the two possible incoming orders. Keep only an
+  // ordered, typed planar cut, preserving both outside ends of each wire.
+  // A complete list of signs is required. No geometric contact runs this.
+  function crossing(d,hit,signs){
+    const report=G.inspect(d),pair=[wire(d,hit?.a),wire(d,hit?.b)];
+    ensure(pair.every(Boolean)&&pair[0]!==pair[1],'Select two different wires at a crossing.');
+    const ids=pair.map(w=>w.id);
+    const contacts=report.hits.filter(h=>ids.includes(h.a)&&ids.includes(h.b));
+    ensure(contacts.length&&contacts.length<8&&contacts.every(h=>h.convertible),'Separate the two lines slightly so their crossing positions are distinct.');
+    ensure(Array.isArray(signs)&&signs.length===contacts.length&&signs.every(s=>s===1||s===-1),
+      'Choose a sign at every crossing between these strands.');
+    ensure(pair.every(w=>portType(d,'from',w.from)===portType(d,'to',w.to)),
+      'These ends have different object types. Fix the type mismatch before choosing a crossing.');
+    const others=report.hits.filter(h=>!contacts.includes(h));
+    const start=pair.map(w=>G.port(d,'from',w.from)),end=pair.map(w=>G.port(d,'to',w.to));
+    const bounds=G.order(d),prefix=[];
+    const orderChanged=['inputs','outputs'].some(k=>!same(d.math[k],bounds[k]));
+    const candidates=[];
+    const count=contacts.length;
+    for(const reordered of orderChanged?[false,true]:[false]){
+      if(reordered){
+        const key=pair.flatMap(w=>[w.from[0],w.to[0]]);
+        if(['inputs','outputs'].some(k=>!same(bounds[k].filter(id=>!key.includes(id)),d.math[k].filter(id=>!key.includes(id)))))continue;
+        prefix.push(bounds);
+        const row=M.sourceRow(d);
+        if(row&&M.sources(d).length){
+          let i=0;prefix.push({type:'order_sources',order:row.map(id=>d.math.inputs.includes(id)?bounds.inputs[i++]:id)});
+        }
+      }
+      for(const reversed of [false,true]){
+        const initial=reversed?[...pair].reverse():pair;
+        const fixed=(ps,side)=>ps.filter((p,i)=>!boundary(node(d,pair[i][side][0])));
+        const starts=fixed(start,'from'),ends=fixed(end,'to');
+        const first=Math.max(...(starts.length?starts:start).map(p=>p.y));
+        const last=Math.min(...(ends.length?ends:end).map(p=>p.y));
+        const singleArc=d.math.wires.length===2&&(starts.length===2&&ends.length===0||ends.length===2&&starts.length===0);
+        const span=Math.max(Math.abs(start[0].x-start[1].x),Math.abs(end[0].x-end[1].x));
+        const width=G.clamp(span,62,singleArc?255:157);
+        const spacing=G.clamp((last-first-32)/count,Math.max(72,.67*width),180);
+        const depth=spacing*count+32;
+        const central=starts.length&&!ends.length?first+depth/2:ends.length&&!starts.length?last-depth/2:(first+last)/2;
+        const center=starts.length&&!ends.length?start:ends.length&&!starts.length?end:[...start,...end];
+        const x=center.reduce((total,p)=>total+p.x,0)/center.length;
+        const commands=[...prefix,{type:'remove',ids}],keys=[];
+        for(const [ps,side,s] of [[start,'from',-1],[end,'to',1]]){
+          ps.forEach((p,i)=>{
+            const id=pair[i][side][0],n=node(d,id);
+            if(!boundary(n))return;
+            if(singleArc){
+              const j=(initial.indexOf(pair[i])+(s===1?count:0))%2;
+              commands.push({type:'move',id,x:x+(j-.5)*width,y:central+s*Math.max((p.y-central)*s,depth/2+25)});
+            }else if((p.y-central)*s<depth/2)commands.push({type:'move',id,x:p.x,y:central+s*depth/2});
+          });
+        }
+        let lanes=initial.map(w=>({w,from:w.from,id:w.id}));
+        for(const [i,sign] of signs.entries()){
+          const k=M.id('beta');keys.push(k);
+          const y=central+(i-(count-1)/2)*spacing;
+          commands.push({type:'add',kind:'braid',id:k,x,y,width,height:spacing*.7,sign,
+            types:lanes.map(a=>portType(d,'from',a.w.from))});
+          lanes.forEach(({id,from},j)=>commands.push({type:'connect',id,from,to:[k,j]}));
+          lanes=lanes.reverse().map(({w},j)=>({w,from:[k,j],id:M.id('w')}));
+        }
+        for(const {id,from,w} of lanes)commands.push({type:'connect',id,from,to:w.to});
+        let target;
+        try{target=M.apply(d,commands);}catch{continue;}
+        if(Rules.derive(target).status!=='derived')continue;
+        const record=(tail,scope)=>{
+          const after=tail.length?M.apply(target,tail):target;
+          const result=G.inspect(after);
+          if(result.issues.length||Rules.sound(after).status!=='derived')return;
+          const points=contacts.slice().sort((a,b)=>initial[0].id===a.a?a.t-b.t:a.s-b.s);
+          candidates.push({commands:[...commands,...tail],keys,after,points,scope,reordered,
+            title:count===1?'Marked one crossing':'Marked '+count+' crossings'});
+        };
+        record([],'pair');
+        // Avoid erasing a third, still undecided, strand interaction.
+        if(!others.length&&!candidates.length){
+          try{record(Editing.arrange(target),'layout');}catch{/* No safe full layout. */}
+        }
+      }
+      if(candidates.length)break;
+    }
+    ensure(candidates.length,others.length?
+      'Another unresolved crossing touches this drawing. Resolve that crossing first, or preview a repair of the loose ends.':
+      'These crossings do not fit the current port order. Preview a repair, or move one end across the other to change their order.');
+    const pick=candidates.find(c=>c.scope==='pair')||candidates[0];
+    return pick;
+  }
   // Rank repairs by the actual diagnostic result. Offer only plans that
   // improve the drawing and retain its mathematical data, unless the change
   // (a source gap, inserted port or marked crossing) is named explicitly.
@@ -217,7 +332,36 @@ var Strands=((M,G,Editing,Rules)=>{
         options.push({commands,title,score:score(v),after:t});
       }catch{/* An unavailable layout is never a repair suggestion. */}
     }
-    for(const w of wires)tryPlan(smooth([w]),'Smooth this strand');
+    const untwist=[];
+    for(const w of wires){
+      const ps=G.points(d,w);
+      if(G.retrace(ps).first&&ps.at(-1).y>ps[0].y){
+        const cmd={type:'reshape',id:w.id,bends:G.ease(ps)};
+        tryPlan([cmd],'Relax the flat section and keep the hand-drawn shape');
+        untwist.push(cmd);
+      }
+    }
+    if(untwist.length>1)tryPlan(untwist,'Relax the flat sections between the same endpoints');
+    // Repair a dragged arc without changing its generators, types or signs.
+    // A wire with reversed endpoints cannot be fixed by deleting its offsets.
+    const leads=[];
+    const inner=d.math.nodes.filter(n=>!boundary(n)).map(n=>d.geometry.nodes[n.id]);
+    for(const w of wires){
+      const a=G.port(d,'from',w.from),b=G.port(d,'to',w.to);
+      for(const [side,p,sign] of [['from',a,-1],['to',b,1]]){
+        const k=w[side][0];
+        if(!boundary(node(d,k)))continue;
+        const limit=Math.max(...inner.map(n=>sign*n.y+n.height/2))+55;
+        if(p.y*sign>=limit&&b.y>a.y)continue;
+        const other=side==='from'?b:a;
+        leads.push({type:'move',id:k,x:p.x,y:sign*Math.max(limit,sign*other.y+84)});
+      }
+    }
+    if(leads.length){
+      tryPlan(leads,'Move the loose ends beyond the bend');
+      tryPlan([...leads,...smooth(wires)],'Move the loose ends and clear the affected bends');
+    }
+    for(const w of wires)tryPlan(smooth([w]),'Clear this hand-drawn bend');
     tryPlan(smooth(wires),'Smooth nearby strands');
     tryPlan(smooth(d.math.wires),'Smooth all strands');
     try{tryPlan(Editing.arrange(d),'Re-space the ordered layers');}catch{}
@@ -233,7 +377,7 @@ var Strands=((M,G,Editing,Rules)=>{
     }
     return result;
   }
-  return {movingEnd,dock,along,portTail,over,repair,gaps,variant};
+  return {movingEnd,dock,along,portTail,over,carry,crossing,repair,gaps,variant};
 })(typeof module==='object'?require('./model'):Model,typeof module==='object'?require('./geometry'):Geometry,
   typeof module==='object'?require('./editing'):Editing,typeof module==='object'?require('./rules'):Rules);
 if(typeof module==='object')module.exports=Strands;
