@@ -8,7 +8,7 @@ From this source tree use Node.js 22 or later. The Windows bundle includes its o
 
 ```sh
 node verify.cjs certificates/naturality.json --against certificates/naturality-end.json
-node verify.cjs certificates/ribbon.json
+node verify.cjs certificates/ribbon.json --step 1
 node verify.cjs certificates/two-positive.json
 node verify.cjs certificates/assumed.json --against certificates/map.json
 node verify.cjs certificates/assumed.json --against certificates/map-revised.json
@@ -24,6 +24,16 @@ The fifth command intentionally exits 2. A successful standalone check returns 0
 - An inequality in the free theory can disappear in a quotient. Against a board with user equations, a free separation always reports `freeOnly: true` and `current: false`. A matching endpoint alone is insufficient. Use **Check with current equations** to seek a witness for the presentation.
 
 For an interactive version, open `certificates/square.json`, press **R** and open `certificates/map.json`. Compare again with **R** and choose **Check with current equations**. Repeat with `certificates/map-revised.json`. Both right-hand drawings show p. The first theory assumes p² = p. The second assumes p³ = p under the same rule ID. Mapping p to 2 in the field of three elements satisfies the second equation and sends p² to 1. Open `certificates/assumed.json` on the revised drawing to see why the old certificate no longer applies.
+
+## Inspect a single inference
+
+Open an equality certificate in Weave. Select a numbered step under **Inspect a step**. Use the arrows to navigate the chain. The small diagrams, when available, are fresh drawings of the checked local terms. The surrounding strands and unchanged prefix and suffix show where the law acts. Expand **Full intermediate terms** for the entire composite. A missing thumbnail has no effect on validity.
+
+The same request is available through `Kernel.explain(proof, n)`, the CLI flag `--step N`, and the optional `step` input to MCP `check_proof`. Steps are numbered from one. Every call rechecks the **entire** derivation. An invalid final term prevents disclosure of any step as a checked inference.
+
+- `detail.before` and `detail.after` are the full terms carried into and out of this inference. A local step also gives `detail.local.before` and `detail.local.after` in the actual direction of use.
+- `detail.context` contains the prefix, the left and right tensor words beside the law, its zero-based offset, and the suffix. If interchange exposes the context, `detail.reordered` gives that version of the incoming term. If the last carried term still needs interchange, `detail.conclusion` gives the stated endpoint.
+- Whole-term checks have no local context. A separation or countermodel has no equality steps.
 
 ## What to inspect
 

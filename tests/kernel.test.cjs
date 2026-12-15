@@ -72,6 +72,38 @@ test('all local laws recheck without graphics, replay survives, mutations fail',
     }
   }
 });
+test('explain exposes one reconstructed inference only after the entire proof checks',()=>{
+  const events=C.unpack(sample('Six-projectors.weave-recording'));
+  const {proof:p}=C.chain(events,events.at(-1).after);
+  const all=p.steps.map((_,i)=>K.explain(p,i+1));
+  assert.equal(all.length,5);
+  assert.deepEqual(all.map(x=>x.detail.before.steps.length),[8,7,6,5,4]);
+  assert.deepEqual(all.map(x=>x.detail.after.steps.length),[7,6,5,4,3]);
+  for(const result of all){
+    assert.equal(result.valid,true);
+    assert.equal(result.scope,'conditional');
+    const t=result.detail;
+    assert.deepEqual(t.context.right,['Y']);
+    assert.deepEqual(t.local.before,p.assumptions[0].left);
+    assert.deepEqual(t.local.after,p.assumptions[0].right);
+    assert.equal(t.context.prefix.length+t.context.suffix.length,t.before.steps.length-2);
+  }
+  assert.equal(K.check(p).detail,undefined);
+  for(const n of [0,-1,1.1,6,'1',null,undefined])assert.equal(K.explain(p,n).valid,false);
+  const invalid=structuredClone(p);invalid.steps[4].rule.id='other';
+  const rejected=K.explain(invalid,1);
+  assert.equal(rejected.valid,false);assert.equal(rejected.step,5);assert.equal(rejected.detail,undefined);
+  const t={inputs:['X','X','X','X'],steps:[{at:1,sign:1},{at:1,sign:-1}],outputs:['X','X','X','X']};
+  const q={format:K.version,signature:one,assumptions:[],start:t,end:{...t,steps:[]},steps:[
+    {rule:{law:'cancel',sign:1,inputs:['X','X']},prefix:[],offset:1,suffix:[],reverse:false}
+  ]};
+  const local=K.explain(q,1).detail;
+  assert.deepEqual(local.context.left,['X']);assert.deepEqual(local.context.right,['X']);
+  assert.deepEqual(local.local.after.steps,[]);
+  assert.deepEqual(K.explain(V.reverse(q),1).detail.local.after,local.local.before);
+  const global=K.explain(K.compare(one,t,q.end).proof,1);
+  assert.equal(global.detail.law,'artin');assert.equal(global.detail.local,undefined);
+});
 test('an injected status, changed generator, missing endpoint or malformed order confers no authority',()=>{
   const s=J.start(M.sample()),original=structuredClone(s);
   const c={type:'rewrite',id:'slide:down:beta:01'};

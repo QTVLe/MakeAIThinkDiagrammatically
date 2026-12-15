@@ -310,7 +310,7 @@ class Room {
       }
       case 'check_proof':{
         this.checkRevision(a.revision);
-        const audit=Verify.against(a.proof,this.doc);
+        const audit=Verify.against(a.proof,this.doc,a.step);
         const clear=!G.inspect(this.doc).issues.length;
         return {...head,audit,appliesToDrawing:!!audit.current&&clear,drawingClear:clear};
       }
