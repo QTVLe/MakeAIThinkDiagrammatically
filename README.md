@@ -13,6 +13,10 @@ Weave is a local mathematical canvas. Draw a process, reshape a strand, try a mo
 5. Select the **pen** or press **D**. Draw a strand, reverse direction for an evaluation or coevaluation, or outline a box. Return to the arrow with **V**. A finger pans by default. Use two fingers to zoom.
 6. Use **Save** to keep a drawing as JSON. **Share** in a portable editor can produce a single editable HTML copy. Export a recording separately to preserve history. Open only trusted HTML. Use JSON for exchanging data with unfamiliar collaborators.
 
+### Tablet and pen
+
+The [tablet package](PORTABLE.md#tablet-edition) is an installable static editor. It caches the checker for offline use. It requires an initial trusted HTTPS address or a device-local static server. The [installation steps](packaging/tablet-install.txt) explain how to check offline readiness and move work between devices with JSON. The Windows command server stays on its own computer.
+
 ## Mathematics
 
 - Flow is top to bottom. Boundaries are ordered. A positive crossing carries the left input over the right. A negative crossing on X,Y is the inverse of the positive crossing on Y,X. Two positives do not cancel.

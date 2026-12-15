@@ -1,0 +1,32 @@
+WEAVE 3.0   /   TABLET EDITION
+
+This is an installable static web app. It contains a local editor and proof checker.
+It has no account, command server or AI bridge. No site is included or published.
+
+FIRST OPEN
+1. Extract this ZIP. Place the complete Weave-Tablet folder at a dedicated
+   private HTTPS location you control, or use a local static server running
+   on the tablet itself on localhost. Prefer a dedicated origin for privacy.
+   Serve these six static files exactly as supplied, using JavaScript MIME
+   type for the worker and application/manifest+json for the manifest.
+   Never put your drawings or your desktop Weave directory on the server.
+2. On iPad, open Weave-Tablet/index.html in Safari. The Files app preview
+   may block scripts. A green dot by the title means the cache is ready.
+   Tap the title, then Tablet, for exact status and instructions.
+3. In Safari’s Share menu, tap Add to Home Screen. Use Open as Web App if shown.
+   Launch the home-screen icon while connected and check for Offline ready
+   in the title menu again. Test reopening with the network switched off.
+
+DRAW
+Choose the pen and a color. Draw down the page, draw a U to turn, or draw a
+closed outline for a box. Fingers pan and pinch. Switch to the arrow to reshape.
+Tap the status at the bottom to inspect the expression and any checked proof.
+
+SAVE
+Use Save for a JSON copy in Files. Open it from the drawing title menu on
+any other Weave 3.0 installation. The home screen and browser can have
+separate storage. Device cleanup can evict a cache. Always keep a file copy.
+For a shared AI session transfer the JSON to the full Windows edition.
+
+Browser tests use synthetic pen and touch events. Physical iPad, Pencil and
+iPadOS Safari testing is still needed. This package contains no native app.
