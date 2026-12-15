@@ -168,7 +168,7 @@ var Rules=((M,G)=>{
     // Layout follows the four external leads. With one moving box its
     // neighbour is fixed and the braid must stay on its side of that
     // neighbour. Work in a signed coordinate increasing along the drag.
-    const dir=down?1:-1,h=B.contact?0:B.height,preferred=down?top+h/2:-bottom+h/2;
+    const dir=down?1:-1,h=B.contact?0:B.height,preferred=B.contact?dir*B.y:down?top+h/2:-bottom+h/2;
     const plans=[];
     for(const {id,i} of r.boxes){
       const s=signature(d,node(d,id)),j=1-i;
@@ -276,6 +276,23 @@ var Rules=((M,G)=>{
     }
     M.validate(out);
     let check=sound(out);
+    if(check.status!=='derived'&&r.rule==='naturality'){
+      // Only shorten material offsets on arms that lost vertical room.
+      // A harmless manual bend on the other side should survive the slide.
+      const span=(board,w)=>G.port(board,'to',w.to).y-G.port(board,'from',w.from).y;
+      const arms=out.math.wires.filter(w=>(touched.includes(w.id)||w.from[0]===r.braid||w.to[0]===r.braid)
+        &&out.geometry.wires[w.id].bends.length);
+      for(const w of arms){
+        const scale=span(out,w)/span(d,wire(d,w.id)),g=out.geometry.wires[w.id];
+        if(scale<1&&scale>0)g.bends=g.bends.map(([x,y])=>[x*scale,y*scale]);
+      }
+      check=sound(out);
+      if(check.status!=='derived'){
+        const problems=new Set(G.inspect(out).issues.flatMap(i=>i.ids));
+        for(const w of arms)if(problems.has(w.id))out.geometry.wires[w.id].bends=[];
+        check=sound(out);
+      }
+    }
     if(check.status!=='derived' && touched.some(k=>out.geometry.wires[k].bends.length)) {
       for(const k of touched)out.geometry.wires[k].bends=[];
       check=sound(out);
@@ -309,6 +326,16 @@ var Rules=((M,G)=>{
     if(list.some(ext.handles)){
       ensure(list.length===1,'Each change of structure or derived operation is a separate construction.');
       return ext.change(d,list[0],{sound});
+    }
+    if(list.some(c=>c.type==='pull_braid')){
+      ensure(list.length===1,'Shape one crossing at a time.');
+      const {id,dx,dy}=list[0];
+      ensure(!G.inspect(d).issues.length,'Repair the drawing before shaping this crossing.');
+      const grip=G.braidGrip(d,id);
+      ensure(grip,'Choose a crossing with four attached strands.');
+      const plan=grip.pull(dx,dy);
+      ensure(plan?.fraction===1,'This pull would overlap another strand or reverse a lead. Shorten the pull or move the nearby box.');
+      return M.validate(plan.after);
     }
     if(list.some(c=>c.type==='join_duals')){
       ensure(list.length===1,'Join one neighboring pair at a time.');

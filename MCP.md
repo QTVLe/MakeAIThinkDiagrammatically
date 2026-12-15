@@ -115,6 +115,7 @@ Commands in one list are applied atomically. IDs must be unique across the docum
 | connect | id, from [node ID, output index], to [node ID, input index]. Indices start at zero. Only one wire per port. |
 | automatic ends | A connection to a box can replace its automatic short end. To replace a real connection, explicitly remove its wire in the same atomic batch. |
 | move | id, x, y. Centers are in diagram coordinates. |
+| pull_braid | id of an attached crossing, dx, dy. Use as a single command on a clear drawing. Moves the crossing and flexes the four leads while preserving their remote ends, the braid sign and every ordered port. A move past a neighbour is rejected atomically. |
 | pull | id, t (0–1, excluding endpoints), dx, dy, optional radius. A local tug, for example t = 0.5 and dx = 45 to pull the midpoint right. |
 | reshape | id, bends. Use [] to reset, or 47 material offsets [dx,dy]. |
 | flip, types | Both take a braid id. Flip changes sign. Types sets two input object IDs in types. |

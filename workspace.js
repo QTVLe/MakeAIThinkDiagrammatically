@@ -650,7 +650,19 @@ const Lab=(()=>{
     }
     if(g.lastShown||g.tip&&free){message('');$('#message').classList.remove('labReady');}
     g.lastShown=null;
-    paint(M.apply(d,g.commands),true);
+    if(!free&&!report.issues.length&&g.commands?.length===1&&M.node(d,g.key)?.kind==='braid'){
+      if(g.grip===undefined)g.grip=G.braidGrip(d,g.key);
+      if(g.grip){
+        const p=d.geometry.nodes[g.key],dx=g.commands[0].x-p.x,dy=g.commands[0].y-p.y;
+        const step=g.grip.pull(dx,dy);
+        if(step){
+          const {fraction}=step;
+          g.commands=[{type:'pull_braid',id:g.key,dx:dx*fraction,dy:dy*fraction}];
+          paint(step.after,true);
+          if(fraction<1){message('That is as far as these leads reach. Move the nearby box or end first.',2100);g.tip=true;}
+        }else{g.commands=[];paint(d,true);}
+      }else paint(M.apply(d,g.commands),true);
+    }else paint(M.apply(d,g.commands),true);
     if(free||!g.rules?.length)return;
     const targets=new Set();
     for(const r of g.rules){

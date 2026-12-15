@@ -45,6 +45,7 @@ const {startBrowser,delay}=require('./browser.cjs');
     await clear();
     const crossed=await doc(),beta=crossed.math.nodes.find(n=>n.kind==='braid');
     assert.equal(beta.sign,-1);assert.deepEqual(beta.types,['A','B']);
+    assert.ok(crossed.geometry.nodes[beta.id].contact);
     await screenshot('pen-crossing');await key('z',2);assert.deepEqual(await doc(),first);
     await stroke(shape(142),async()=>{await key('Escape');});assert.deepEqual(await doc(),first);
     console.log('PASS Portrait stylus, pressure events, palm cancellation isolation, hand-shaped wire, typed crossing, one-step Undo and Escape.');

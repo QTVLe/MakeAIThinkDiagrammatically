@@ -414,11 +414,78 @@ var Geometry = ((M) => {
     });
     return commands;
   }
+  // Turn the four finite leads of a drawn braid into a meeting point.
+  // Keep their occurrence and wire IDs, sign and ordered ports intact.
+  // Each remote end stays pinned. Vertical compression uses a positive
+  // scale on each arm so a drag cannot reverse one of the four leads.
+  function braidGrip(d,id){
+    const braid=node(d,id),box=d.geometry.nodes[id];
+    if(braid?.kind!=='braid')return null;
+    const rails=[0,1].map(i=>strand(d,braid,i));
+    const hit=box.contact?box:crossPoints(...rails)[0];
+    if(!hit||hit.overlap)return null;
+    const arms=[];
+    for(const side of ['to','from'])for(const i of [0,1]){
+      const w=d.math.wires.find(w=>w[side][0]===id&&w[side][1]===i);
+      if(!w||M.tip(d,side,w[side]))return null;
+      const top=side==='to',j=top?i:1-i;
+      let ps=points(d,w);
+      if(!box.contact){
+        const p={x:hit.x,y:hit.y};
+        const material=top?[...ps,...rails[j].slice(1).filter(q=>q.y<hit.y),p]:
+          [p,...rails[j].slice(0,-1).filter(q=>q.y>hit.y),...ps];
+        ps=resample(material);
+      }
+      const end=top?ps[0]:ps.at(-1);
+      const span=hit.y-end.y;
+      if((top?1:-1)*span<=0)return null;
+      arms.push({id:w.id,ps,end,span});
+    }
+    const pose=(dx,dy)=>{
+      const next=M.clone(d);
+      const c=next.geometry.nodes[id];
+      Object.assign(c,{contact:true,x:hit.x+dx,y:hit.y+dy,width:38,height:32});
+      for(const {id:k,ps,end,span} of arms){
+        const bends=offsets(ps.map(p=>{
+          const t=(p.y-end.y)/span;
+          return {x:p.x+smooth(t)*dx,y:p.y+t*dy};
+        }));
+        next.geometry.wires[k]={bends};
+      }
+      return next;
+    };
+    const clear=a=>!inspect(a).issues.length;
+    if(!box.contact&&!clear(pose(0,0)))return null;
+    function pull(dx,dy){
+      ensure([dx,dy].every(x=>Number.isFinite(x)&&Math.abs(x)<=1e6),'Use finite crossing offsets.');
+      const result=t=>({after:pose(dx*t,dy*t),fraction:t});
+      const desired=result(1);
+      if(clear(desired.after))return desired;
+      let lo=0,hi=1,last=null;
+      for(let i=0;i<10;i++){
+        const mid=(lo+hi)/2,next=result(mid);
+        if(clear(next.after)){lo=mid;last=next;}else hi=mid;
+      }
+      return last;
+    }
+    return {pose,pull};
+  }
   // Promote two crossing segments only on explicit request. Retain exterior bends.
-  function promote(d,h,sign,maxRadius=52) {
+  function promote(d,h,sign,maxRadius=52,preferPoint=true) {
     ensure(h?.convertible,'Separate these strands first, then insert a crossing');
     const wa=M.wire(d,h.a),wb=M.wire(d,h.b),p=points(d,wa),q=points(d,wb);
     ensure([p,q].every(ps=>ps.every((s,i)=>!i||s.y>ps[i-1].y)),'A wire folds back between its ports. Choose Repair crossing to space the strands and preserve the crossing.');
+    // Prefer the measured contact to a rectangular braid template.
+    // Check the four tangents after resampling. Tangent contact, touching
+    // tips and unsupported near-degeneracies must not invent a sign.
+    if(preferPoint){
+      try{
+        const cs=contact(d,h,sign),tentative=M.apply(d,cs);
+        const local=new Set(cs.slice(1).map(c=>c.id));
+        const bad=inspect(tentative).issues.some(i=>i.code!=='intersection'&&i.code!=='order'&&i.ids.some(id=>local.has(id)));
+        if(!bad)return cs;
+      }catch{/* A finite-width crossing can sometimes separate a very short lead. */}
+    }
     const half=Math.min(maxRadius,...[p,q].flatMap(ps=>[(h.y-ps[0].y)*0.76,(ps[N].y-h.y)*0.76]));
     ensure(half>=13,'Move this intersection further from its endpoints');
     function atY(ps,y){
@@ -446,6 +513,6 @@ var Geometry = ((M) => {
     });
     return commands;
   }
-  return {port,points,knots,strand,cubic,resample,fitted,offsets,path,simple,nearest,pull,retrace,ease,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,contact,order,orderChange};
+  return {port,points,knots,strand,cubic,resample,fitted,offsets,path,simple,nearest,pull,retrace,ease,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,contact,braidGrip,order,orderChange};
 })(typeof module==='object'?require('./model.js'):Model);
 if(typeof module==='object')module.exports=Geometry;

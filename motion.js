@@ -191,6 +191,14 @@ var Motion=((M,G,V,R)=>{
     };
   }
   function tween(before,after) {
+    // Anchor replay at the visible crossing when a formerly finite
+    // braid is first dragged, in either direction through the journal.
+    for(const n of before.math.nodes){
+      if(n.kind!=='braid')continue;
+      const a=before.geometry.nodes[n.id],b=after.geometry.nodes[n.id];
+      if(!a.contact&&b.contact)before=G.braidGrip(before,n.id)?.pose(0,0)||before;
+      if(a.contact&&!b.contact)after=G.braidGrip(after,n.id)?.pose(0,0)||after;
+    }
     const d=M.clone(before);
     return t=>{
       const f=ease(t);
