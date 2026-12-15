@@ -441,7 +441,11 @@ function placeControlDock(){
       context.style.setProperty('--dock',center+'px');
     }
     const slot=Math.floor((width-tools.offsetWidth)/2)-22;
-    const beside=slot>=188&&tools.offsetWidth>0&&!!note.querySelector('.undoApplied');
+    // A short Undo label may fit even with both sidebars open. Include any
+    // clipped text when measuring so a previous dock cannot trap it on resize.
+    const label=note.querySelector('span:has(+ .undoApplied)');
+    const needed=label?note.offsetWidth+label.scrollWidth-label.clientWidth+1:0;
+    const beside=!!needed&&note.offsetWidth>0&&tools.offsetWidth>0&&slot>=Math.min(188,needed);
     note.classList.toggle('besideTools',beside);
     if(beside)note.style.setProperty('--available',Math.min(slot,415)+'px');
 }

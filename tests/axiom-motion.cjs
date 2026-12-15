@@ -46,6 +46,17 @@ const {startBrowser,delay,root}=require('./browser.cjs');
     const dock=await ev(`["canvas","context","message","status","zoom","tools"].map(id=>{const e=document.getElementById(id);return [id,e.className,e.offsetLeft,e.offsetWidth];})`);
     assert.ok(await ev('$("#context").classList.contains("docked")&&$("#message").classList.contains("besideTools")'),JSON.stringify(dock));
     assert.ok(await ev('$("#context").getBoundingClientRect().left>$("#status").getBoundingClientRect().right&&$("#context").getBoundingClientRect().right<$("#zoom").getBoundingClientRect().left'));
+    const noticeLayout=()=>ev(`(()=>{
+      const m=$('#message'),r=m.getBoundingClientRect(),t=$('#tools').getBoundingClientRect(),c=canvas.getBoundingClientRect();
+      const label=m.querySelector('span');
+      return {beside:r.left>=t.right+8&&r.right<c.right,below:r.top>=t.bottom+8,
+        full:!!label&&label.scrollWidth<=label.clientWidth};
+    })()`);
+    assert.deepEqual(await noticeLayout(),{beside:true,below:false,full:true});
+    await b.resize(1290,890);
+    assert.deepEqual(await noticeLayout(),{beside:false,below:true,full:true});
+    await b.resize(1380,890);
+    assert.deepEqual(await noticeLayout(),{beside:true,below:false,full:true});
     assert.equal(await ev('s.events.at(-1).kind'),'user axiom');
     await key('z',2);await waitFor('Motion.active && !!document.querySelector("#drawing .axiomChange")');
     await delay(160);await click(spectator);
