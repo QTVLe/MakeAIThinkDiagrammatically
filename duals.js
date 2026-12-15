@@ -72,7 +72,25 @@ var Duals=((M,G)=>{
   }
   function contract(d,r){
     const a=wire(d,r.entry),b=wire(d,r.exit);
-    return M.apply(d,[{type:'remove',ids:r.ids},{type:'connect',id:a.id,from:a.from,to:b.to}]);
+    const commands=[{type:'remove',ids:r.ids},{type:'connect',id:a.id,from:a.from,to:b.to}];
+    const row=M.sourceRow(d);
+    if(row?.includes(r.cup)&&M.sources(d).length>1)commands.push({type:'order_sources',order:row.filter(k=>k!==r.cup)});
+    const out=M.apply(d,commands);
+    for(const n of out.math.nodes)if(n.pivot?.[0]===b.id)n.pivot[0]=a.id;
+    return M.validate(out);
+  }
+  // A new turn may extend past a nearby end. Lengthen those boundary
+  // leads only as far as needed, keeping all existing operations in place.
+  function clearance(d){
+    const moves=[],g=d.geometry.nodes,inner=d.math.nodes.filter(n=>!M.boundary(n)).map(n=>g[n.id]);
+    for(const [ids,sign] of [[d.math.inputs,-1],[d.math.outputs,1]]){
+      const limit=Math.max(...inner.map(p=>sign*p.y+p.height/2))+24;
+      for(const id of ids){
+        const p=g[id];
+        if(!p.tip&&p.y*sign<limit)moves.push({type:'move',id,x:p.x,y:sign*limit});
+      }
+    }
+    return moves;
   }
   function plan(d,c){
     const {side,mode}=c;
@@ -85,7 +103,8 @@ var Duals=((M,G)=>{
     const dir=mode==='cup'?(side==='right'?'left':'right'):side;
     const {commands,other,cup,cap}=structure(d,object,dir,fresh);
     const a=G.port(d,'from',w.from),b=G.port(d,'to',w.to);
-    const pitch=G.clamp(Math.abs(c.span??105),60,240);
+    for(const value of [c.span,c.tipY,c.apex])ensure(value===undefined||Number.isFinite(value)&&Math.abs(value)<=1e6,'Choose finite bend coordinates.');
+    const pitch=G.clamp(Math.abs(c.span??105),46,1800);
     const keys=[];
     function turn(generator,x,y,height,pivot){
       const id=fresh('turn');
@@ -127,26 +146,36 @@ var Duals=((M,G)=>{
       const up=mode==='cap',oldEnd=node(d,up?w.to[0]:w.from[0]);
       ensure(oldEnd?.kind===(up?'output':'input'),'Bend a free end, or use a double bend between two ports.');
       const root=up?a:b,dirY=up?1:-1,geo=d.geometry.nodes;
-      const all=d.math.nodes.filter(n=>n.id!==oldEnd.id).map(n=>geo[n.id]);
-      const placed=all.filter(b=>b.width);
-      const far=dirY*Math.max(dirY*root.y+116,...placed.map(p=>dirY*p.y+p.height/2+83),dirY*(up?b:a).y-32);
-      const near=dirY*Math.min(dirY*root.y,...all.map(p=>p.y*dirY-p.height/2-(p.width?65:0)));
-      const q={x:root.x+sign*pitch,y:near};
+      const row=M.sourceRow(d),old=geo[oldEnd.id];
+      const height=G.clamp(pitch*.48,26,84);
+      const apex=Math.max(dirY*root.y+height+22,dirY*(c.apex??old.y));
+      const far=dirY*(apex-height/2);
+      const q={x:root.x+sign*pitch,y:dirY*Math.min(apex-height-24,dirY*(c.tipY??root.y))};
       commands.push({type:'remove',ids:[oldEnd.id]});
-      const v=turn(up?cap:cup,root.x+sign*pitch/2,far,58);
+      const v=turn(up?cap:cup,root.x+sign*pitch/2,far,height);
       commands.push({type:'add',kind:up?'input':'output',object:other,id:oldEnd.id,...q});
       if(up){
         link(w.from,[v,i],w.id);link([oldEnd.id,0],[v,1-i]);
+        if(row&&M.sources(d).length){
+          // Keep the relative order of every existing source, including scalars.
+          const at=row.findIndex(k=>geo[k].x>q.x);
+          row.splice(at<0?row.length:at,0,oldEnd.id);
+          commands.push({type:'order_sources',order:row});
+        }
       }else{
         link([v,i],w.to,w.id);link([v,1-i],[oldEnd.id,0]);
-        const rest=d.math.inputs.filter(k=>k!==oldEnd.id);
-        if(rest.length){
-          const gap=rest.filter(k=>geo[k].x<root.x).length;
-          commands.push({type:'place_state',id:v,at:gap});
-        }
+        if(row)commands.push({type:'order_sources',order:row.map(k=>k===oldEnd.id?v:k)});
+      }
+      const bends=d.geometry.wires[w.id].bends;
+      if(bends.length){
+        const staged=M.apply(d,commands),test=M.apply(staged,{type:'reshape',id:w.id,bends});
+        const ps=G.points(test,wire(test,w.id));
+        if(ps.every((p,i)=>!i||p.y>ps[i-1].y))commands.push({type:'reshape',id:w.id,bends});
       }
     }
-    const after=M.apply(d,commands);
+    let after=M.apply(d,commands);
+    const moves=clearance(after);
+    if(moves.length){commands.push(...moves);after=M.apply(after,moves);}
     return {commands,keys,after,other,mode,side,title:(mode==='snake'?'Double bend':mode==='cap'?'Evaluation':'Coevaluation')+' · '+label(after,other)};
   }
   // Two existing ends can be closed without inventing a third boundary.
