@@ -60,6 +60,7 @@ Use a recent Chrome or Edge. If your browser is in a nonstandard location, set `
 | `node --test tests/model.test.cjs tests/theory.test.cjs tests/provenance.test.cjs` | Mathematical state, typed matching and historical assumptions |
 | `node --test tests/kernel.test.cjs tests/structures.test.cjs` | Independent verifier, braid group calculations, finite models, duals and dagger |
 | `node tests/pen.cjs` | Stylus input, palm interruption, touch navigation, typed bends and closed outlines |
+| `node tests/touch.cjs` | Tablet touch emulation in both orientations, single and paired slides, cancellation and one history step per tap |
 | `node tests/canvas.cjs` | Opted-in MCP image of the actual diagram and proposal, local proofs and stale revisions |
 | `node tests/models.cjs` | Browser, MCP and offline checker agree after changing an axiom |
 | `node tests/playtest.cjs` | Reproducible editor, slide target positions, free gestures, port hints, proposal Save, concurrent edits and Undo |
