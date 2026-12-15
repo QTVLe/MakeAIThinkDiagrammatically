@@ -3,7 +3,7 @@
 var Motion=((M,G,V,R)=>{
   const emptyReport={hits:[],issues:[],open:[],badWires:new Set()};
   const ease=t=>G.clamp(t,0,1)**2*(3-2*G.clamp(t,0,1));
-  const line=(ps,color,width=5.5)=>`<path d="${G.path(ps)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const line=(ps,color,width=5.5)=>`<path ${width>5.5?'class="bridge" ':''}d="${G.path(ps)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
   function trace(d,k,group) {
     let w=M.wire(d,k),box=null;
     const type=M.portType(d,'from',w.from),ps=[],wires=[],crossings=[];
@@ -100,6 +100,7 @@ var Motion=((M,G,V,R)=>{
     return draw;
   }
   function morph(before,after,rule,selection=[]) {
+    if(rule.rule==='block-naturality')return morphBlock(before,after,rule,selection);
     const group=new Set(rule.ids),hidden=new Set(rule.ids);
     const braid=M.node(before,rule.braid||rule.ids[0]);
     const front=rule.rule==='yang-baxter'?rule.before.slice(Math.min(...rule.offsets),Math.min(...rule.offsets)+3):null;
@@ -146,7 +147,7 @@ var Motion=((M,G,V,R)=>{
         hidden.add(w.id);ps.push(...G.points(d,w).slice(ps.length?1:0));
         const [k,i]=w.to;
         if(!braids.has(k))break;
-        ps.push(...G.strand(d,M.node(d,k),i).slice(1));
+        if(!d.geometry.nodes[k].contact)ps.push(...G.strand(d,M.node(d,k),i).slice(1));
         w=d.math.wires.find(v=>v.from[0]===k&&v.from[1]===1-i);
       }
       const key=start.from[0]===box?'out'+start.from[1]:w.to[0]===box?'in'+w.to[1]:'neighbor';
@@ -155,7 +156,7 @@ var Motion=((M,G,V,R)=>{
     }
     return {tracks,hidden};
   }
-  function morphBlock(before,after,r){
+  function morphBlock(before,after,r,selection=[]){
     const old=new Set(r.ids.filter(id=>id!==r.box));
     const added=new Set(after.math.nodes.filter(n=>n.kind==='braid'&&!M.node(before,n.id)).map(n=>n.id));
     const a=blockPaths(before,r.box,old),b=blockPaths(after,r.box,added);
@@ -173,22 +174,36 @@ var Motion=((M,G,V,R)=>{
     bg.math.wires=bg.math.wires.filter(w=>!a.hidden.has(w.id));
     fg.math.nodes=fg.math.nodes.filter(n=>n.id===r.box);fg.math.wires=[];
     const boxOver=r.left===(r.sign===1);
-    return t=>{
-      const u=ease(t);
+    const from=before.geometry.nodes[r.box],to=after.geometry.nodes[r.box];
+    const draw=(t,hand)=>{
+      if(t<=0||t>=1)return V.draw(t<=0?before:after,selection,emptyReport);
+      const u=hand?t:ease(t);
+      // A small nudge follows the pointer. As the hand passes through,
+      // let each arm settle into its own crossing without moving the ends.
+      const grip=hand?1-ease((t-.1)/.26):0;
+      const dx=grip*((hand?.dx||0)-(to.x-from.x)*u);
+      const dy=grip*((hand?.dy||0)-(to.y-from.y)*u);
       for(const part of [bg,fg])for(const n of part.math.nodes){
         const x=before.geometry.nodes[n.id],y=after.geometry.nodes[n.id];
         for(const k of ['x','y','width','height'])part.geometry.nodes[n.id][k]=G.mix(x[k],y[k],u);
       }
+      fg.geometry.nodes[r.box].x+=dx;fg.geometry.nodes[r.box].y+=dy;
       const ground=[],bridges=[],upper=[];
       for(const {key,color,pairs} of active){
-        const path=pairs.map(([p,q])=>({x:G.mix(p.x,q.x,u),y:G.mix(p.y,q.y,u)}));
+        const path=pairs.map(([p,q],i)=>{
+          const weight=key==='neighbor'?0:key.startsWith('in')?ease(i/100):1-ease(i/100);
+          return {x:G.mix(p.x,q.x,u)+dx*weight,y:G.mix(p.y,q.y,u)+dy*weight};
+        });
         const over=key==='neighbor'?!boxOver:boxOver;
         if(over)bridges.push(line(path,'#fafbfd',17));
-        (over?upper:ground).push(line(path,color));
+        (over?upper:ground).push('<g class="wire" data-slide-track="'+key+'">'+line(path,color)+'</g>');
       }
-      const body=V.draw(fg,[],emptyReport);
+      const body=V.draw(fg,selection,emptyReport);
       return ground.join('')+(boxOver?'':body)+bridges.join('')+upper.join('')+(boxOver?body:'')+V.draw(bg,[],emptyReport);
     };
+    const center=(d,ids)=>[...ids].reduce((sum,id)=>sum+d.geometry.nodes[id].y,0)/ids.size;
+    draw.crossing=[center(before,old),center(after,added)];
+    return draw;
   }
   function tween(before,after) {
     // Anchor replay at the visible crossing when a formerly finite

@@ -581,7 +581,9 @@ const Lab=(()=>{
     const A=d.geometry.nodes[g.key];
     if(!A)return false;
     const matches=g.rules.filter(r=>{
-      if(r.rule!=='naturality'||!r.boxes.some(b=>b.id===g.key))return false;
+      if(r.rule==='block-naturality'){
+        if(r.box!==g.key)return false;
+      }else if(r.rule!=='naturality'||!r.boxes.some(b=>b.id===g.key))return false;
       const B=d.geometry.nodes[r.braid],travel=(r.direction==='down'?1:-1)*dy;
       const towards=(B.x-A.x)*dx>0;
       const angle=Math.abs(B.x-A.x)/Math.max(Math.abs(B.y-A.y),40);
@@ -602,7 +604,7 @@ const Lab=(()=>{
         const travel=dir*(dest.y-A.y);
         if(!(travel>0))return false;
         const cross=dir*(start-A.y)/Math.max(1,travel+dir*(start-end));
-        const threshold=G.clamp(cross+(r.boxes.length===2?.14:.035),.3,.79);
+        const threshold=G.clamp(cross+(r.boxes?.length===2?.14:.035),.3,.79);
         const distance=Math.max(28,Math.min(travel,dir*(start-A.y)/(threshold+.08)));
         g.path={id:r.id,doc,render,threshold,distance};
       }catch{return false;}

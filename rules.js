@@ -254,14 +254,14 @@ var Rules=((M,G)=>{
     targets.forEach((to,i)=>front[base+i].to=to);
     return [...affected];
   }
-  function transform(d,r) {
+  function transform(d,r,legacyBlock=false) {
     if(r.component)return ext.replace(d,r,{sound});
     if(r.rule==='snake'){
       const out=duals.contract(d,r),check=sound(out);
       ensure(check.status==='derived',check.reason);
       return out;
     }
-    if(r.rule==='block-naturality')return block.apply(d,r,sound);
+    if(r.rule==='block-naturality')return block.apply(d,r,sound,legacyBlock);
     const out=clone(d);
     let touched=[];
     switch(r.rule){
@@ -387,7 +387,7 @@ var Rules=((M,G)=>{
       ensure(rule.rule==='snake'&&rule.ids.includes(list[0].focus),'Choose the cup or cap being pulled.');
       rule.focus=list[0].focus;
     }
-    const document=transform(d,rule);
+    const document=transform(d,rule,list[0].layout==='rows');
     return {document,checked:rule,proof:verify.prove(d,document,rule)};
   }
   // Prefer a local law to a global decision. It gives a human a concrete
