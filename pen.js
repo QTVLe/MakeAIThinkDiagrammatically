@@ -23,9 +23,11 @@ var Pen=(()=>{
       message('Draw a strand or a U-turn. Outline a box to pick a morphism. V returns to selection.',4300);
     }
   }
-  function begin(g,d){
-    g.kind='ink';g.ink=[g.p];g.inkObject=active(d);
-    g.anchor=nearest(d,g.p);
+  function begin(g,d,key){
+    g.kind='ink';g.inkObject=active(d);
+    const end=key&&Strands.movingEnd(d,key);
+    if(end)g.p={x:d.geometry.nodes[key].x,y:d.geometry.nodes[key].y};
+    g.ink=[g.p];g.anchor=nearest(d,g.p);
     if(g.anchor)g.inkObject=g.anchor.object;
     g.inkRevision=s.revision;
   }
@@ -198,7 +200,14 @@ var Pen=(()=>{
     if(!g.moved||g.ink.length<2)return false;
     try{
       M.ensure(s.revision===g.inkRevision,'The board changed. Draw the stroke again.');
-      const d=s.doc,ps=g.ink,box=free?null:outline(ps);
+      const d=s.doc,ps=g.ink,box=free||g.anchor?null:outline(ps);
+      if(!free&&!box&&!g.anchor&&StrandUI.settings.turns){
+        const anchor=nearest(d,ps.at(-1));
+        if(anchor){
+          g.anchor=anchor;g.inkObject=anchor.object;
+          ps.reverse();g.p=ps[0];
+        }
+      }
       const pair=free?null:returnEnd(d,g,ps.at(-1));
       if(pair){
         const sign=g.anchor.side==='to'?1:-1;
@@ -213,9 +222,13 @@ var Pen=(()=>{
         else{
           const a=g.anchor,cap=a.side==='to',end=ps.at(-1),height=cap?1:-1;
           const y=Math.max(...ps.map(p=>p.y*height)),span=Math.abs(end.x-g.p.x);
-          if(span*view.z>=42&&(y-Math.max(g.p.y*height,end.y*height))*view.z>60){
+          // The first leg already exists when the pen starts on a loose
+          // end. A stroke straight around the corner is enough to return.
+          const returns=(y-end.y*height)*view.z;
+          const join=nearest(d,end,cap?'input':'output',a.w.id);
+          if(!join&&span*view.z>=14&&returns>13){
             const c=Duals.gestureCommand(d,{type:'bend_wire',mode:cap?'cap':'cup',wire:a.w.id,side:end.x<g.p.x?'left':'right',span,
-              apex:height*y,tipY:end.y},StrandUI.settings.over);
+              apex:height*y,tipX:end.x,tipY:end.y,stroke:ps.map(({x,y})=>({x,y}))},StrandUI.settings.over);
             const bend=Duals.plan(d,c);Rules.apply(d,c);
             plan={commands:[c],keys:bend.keys,turn:true,title:bend.title};
           }
