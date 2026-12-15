@@ -1,0 +1,77 @@
+{
+  "format": "weave-library/1",
+  "name": "Idempotent processes",
+  "objects": [
+    {
+      "id": "X",
+      "label": "X",
+      "color": "#315ed2"
+    },
+    {
+      "id": "Y",
+      "label": "Y",
+      "color": "#d16a30"
+    }
+  ],
+  "generators": [
+    {
+      "id": "P",
+      "label": "p",
+      "inputs": [
+        "X"
+      ],
+      "outputs": [
+        "X"
+      ]
+    },
+    {
+      "id": "Q",
+      "label": "q",
+      "inputs": [
+        "Y"
+      ],
+      "outputs": [
+        "Y"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "format": "weave-rule/1",
+      "id": "idempotent",
+      "name": "Idempotence",
+      "left": {
+        "inputs": [
+          "X"
+        ],
+        "steps": [
+          {
+            "generator": "P",
+            "at": 0
+          },
+          {
+            "generator": "P",
+            "at": 0
+          }
+        ],
+        "outputs": [
+          "X"
+        ]
+      },
+      "right": {
+        "inputs": [
+          "X"
+        ],
+        "steps": [
+          {
+            "generator": "P",
+            "at": 0
+          }
+        ],
+        "outputs": [
+          "X"
+        ]
+      }
+    }
+  ]
+}

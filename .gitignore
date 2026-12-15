@@ -1,0 +1,17 @@
+/.runtime/
+/.test-run/
+/dist/
+/Advice/
+node_modules/
+.env
+.env.*
+*.pem
+*.key
+*.log
+*.tmp
+*.weave*.json
+*.weave-sheet.html
+!/examples/*.weave*.json
+!/examples/*.weave-sheet.html
+.DS_Store
+Thumbs.db

@@ -1,0 +1,18 @@
+
+#share{background:#edf2ff;color:#2e57bf;gap:6px;font-weight:600}
+#share:hover{background:#e0e9ff}
+.replaying #share{pointer-events:none;opacity:.48}
+#share svg{flex:none}
+.transferPanel p{font-size:14px;line-height:1.5;color:#515f77;margin:7px 0 14px}
+.transferPanel>button{width:100%;padding:11px 9px;margin-top:9px}
+.transferBoard{display:grid;grid-template-columns:34% minmax(0,1fr);align-items:center;background:#f7f9fe;gap:15px;padding:12px;border:1px solid #dce6fa;border-radius:14px;overflow-wrap:anywhere}
+.transferBoard .diagramThumb{height:135px;display:block;width:100%;background:white}
+.transferBoard p,.transferBoard span{font-size:13px;line-height:1.5;margin:4px 0 9px;color:#586885}
+.transferBoard strong{font-size:16px}
+.transferPanel .transferHint{font-size:13px;margin:13px 0 0}
+.transferPanel .textOnly{padding:0;color:#234eaf;display:inline;font-size:13px;text-decoration:underline}
+@media(max-width:1000px){#share span{display:none}header{gap:5px}}
+@media(max-width:490px){#share{padding:7px}header{gap:2px}header .brand{margin:0}header #title{max-width:21vw}}
+@media(max-width:365px){header #share,header #history,header #save,header #ai,header #theory{padding:5px}header .brand img{width:25px}header #title{max-width:16vw}}
+#save.keepEdits{position:relative;color:#a14b14;background:#fff3e9}
+#save.keepEdits::after{content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:#dc6823;box-shadow:0 0 0 2px white}

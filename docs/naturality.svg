@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="356" viewBox="0 0 980 356" role="img" aria-labelledby="title desc">
+  <title id="title">Naturality of a positive braiding</title>
+  <desc id="desc">Read downward. On the left, f and g precede a braid. On the right their colored strands cross before passing through g on the left and f on the right.</desc>
+  <rect width="980" height="356" fill="#f9fbff" rx="18"/>
+  <g fill="none" stroke-linecap="round" stroke-width="4.5">
+    <path d="M148 50V85" stroke="#315ed2"/>
+    <path d="M332 50V85" stroke="#e2772c"/>
+    <path d="M332 123C332 192 148 178 148 249" stroke="#9055cf"/>
+    <path d="M148 123C148 192 332 178 332 249" stroke="#f9fbff" stroke-width="14"/>
+    <path d="M148 123C148 192 332 178 332 249" stroke="#008e82"/>
+    <path d="M832 50C832 120 648 109 648 176" stroke="#e2772c"/>
+    <path d="M648 50C648 120 832 109 832 176" stroke="#f9fbff" stroke-width="14"/>
+    <path d="M648 50C648 120 832 109 832 176" stroke="#315ed2"/>
+    <path d="M648 214V249" stroke="#9055cf"/>
+    <path d="M832 214V249" stroke="#008e82"/>
+  </g>
+  <g fill="white" stroke="#314560" stroke-width="1.6">
+    <rect x="116" y="85" width="64" height="38" rx="9"/>
+    <rect x="300" y="85" width="64" height="38" rx="9"/>
+    <rect x="616" y="176" width="64" height="38" rx="9"/>
+    <rect x="800" y="176" width="64" height="38" rx="9"/>
+  </g>
+  <g text-anchor="middle" font-family="Georgia,serif" font-size="23" font-style="italic" fill="#152e4c">
+    <g fill="#315ed2"><text x="148" y="36">A</text><text x="648" y="36">A</text><circle cx="148" cy="50" r="5"/><circle cx="648" cy="50" r="5"/></g>
+    <g fill="#b85315"><text x="332" y="36">B</text><text x="832" y="36">B</text><circle cx="332" cy="50" r="5"/><circle cx="832" cy="50" r="5"/></g>
+    <g fill="#7745b7"><text x="148" y="279">B′</text><text x="648" y="279">B′</text><circle cx="148" cy="249" r="5"/><circle cx="648" cy="249" r="5"/></g>
+    <g fill="#007d72"><text x="332" y="279">A′</text><text x="832" y="279">A′</text><circle cx="332" cy="249" r="5"/><circle cx="832" cy="249" r="5"/></g>
+    <text x="148" y="111">f</text><text x="332" y="111">g</text><text x="648" y="202">g</text><text x="832" y="202">f</text>
+    <text x="490" y="165" font-style="normal" font-size="48" fill="#39516d">=</text>
+    <text x="240" y="326">β(A′, B′) ∘ (f ⊗ g)</text><text x="740" y="326">(g ⊗ f) ∘ β(A, B)</text>
+  </g>
+</svg>

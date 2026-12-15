@@ -1,0 +1,126 @@
+'use strict';
+// Real browser events and an independent stdio MCP client. No hosted model.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {execFile}=require('node:child_process'),{promisify}=require('node:util');
+const {startBrowser,delay,root,runDir}=require('./browser.cjs'),{client}=require('./collaboration.cjs');
+const R=require('../rules.js'),{launch}=require('../server.cjs');
+const check=(name)=>console.log('PASS',name);
+async function run(){
+  fs.mkdirSync(runDir,{recursive:true});
+  const folder=fs.mkdtempSync(path.join(runDir,'axioms-')),profile=path.basename(folder);
+  const app=await launch({port:0,folder}),cli=client(profile);
+  const b=await startBrowser(app.base+'/',1440,900);
+  const {click,waitFor,evaluate:ev,key,mouse,at,screenshot}=b;
+  const call=cli.call,read=()=>call('get_diagram',{geometry:true});
+  const direct=async ()=>{
+    await click('#ai');await delay(240);await click('#access');
+    for(const [key,code]of [['ArrowDown',40],['Enter',13]])for(const type of ['keyDown','keyUp'])await b.send('Input.dispatchKeyEvent',{type,key,windowsVirtualKeyCode:code});
+    await waitFor('live.access==="direct"');
+  };
+  const choose=(m,revision,mode='preview')=>({revision,mode,ruleId:m.ruleId,direction:m.direction,match:m.key});
+  const action=m=>({type:'apply_rule',ruleId:m.ruleId,direction:m.direction,match:m.key});
+  let final;
+  try{
+    const tools=await cli.init();await waitFor('live?.ready');
+    for(const name of ['capture_rule_side','find_rule_matches','define_rule','apply_rule'])assert.ok(tools.some(t=>t.name===name));
+    await click('#theory');await delay(210);await click('[data-act=workshop]');
+    await waitFor('s.revision===1&&!live.pending');await delay(150);
+    const d=await read(),ids=d.math.nodes.filter(n=>n.generator==='P').map(n=>n.id),q=d.math.nodes.find(n=>n.generator==='Q').id;
+    const mark=i=>`#drawing [data-key="${ids[i]}"]`;
+    await click(mark(0));await click(mark(1),8);await delay(150);
+    const left=await call('capture_rule_side');assert.equal(left.side.steps.length,2);
+    await click(mark(2));await delay(140);
+    const right=await call('capture_rule_side');assert.equal(right.side.steps.length,1);
+    await direct();
+    const rule={format:'weave-rule/1',id:'myP',name:'My projector',left:left.side,right:right.side};
+    const declaration={revision:1,rule,message:'Assume this equation only for the named generator p.'};
+    await assert.rejects(()=>call('edit_diagram',{mode:'direct',revision:1,commands:[{type:'define_rule',rule}]}),/Use define_rule/);
+    await assert.rejects(()=>call('animate_transformation',{mode:'direct',revision:1,steps:[{commands:[{type:'define_rule',rule}]}]}),/cannot change/);
+    const result=await call('define_rule',declaration);assert.ok(result.preview);
+    await waitFor('live.proposal?.definition?.id==="myP"');
+    assert.equal((await call('get_theory')).userTheory.rules.length,0);
+    await assert.rejects(()=>call('define_rule',declaration),/already awaiting/);
+    await click('#review [data-act=preview]');await waitFor('dialog.open');
+    assert.equal(await ev("dialog.querySelectorAll('.diagramThumb').length"),2);
+    await screenshot('agent-equation');
+    await click('dialog [data-act=reject]');await waitFor('!dialog.open&&!live.proposal');
+    assert.equal((await read()).revision,1);
+    await call('define_rule',declaration);await waitFor('live.proposal?.definition');
+    await click('#review [data-act=preview]');await click('dialog [data-act=acceptAssumption]');
+    await waitFor('!dialog.open && s.revision===2 && !Motion.active');
+    assert.deepEqual((await call('get_theory')).userTheory.rules,[rule]);
+    assert.ok((await call('undo',{revision:2,mode:'direct'})).preview);
+    await waitFor('live.proposal?.changesAssumptions');
+    await click('#review [data-act=reject]');await waitFor('!live.proposal');
+    check('MCP captured two canvas selections. Browser inspected, rejected and approved a new axiom, even with direct edits enabled');
+    const search={ruleId:'myP',direction:'forward'};
+    const all=await call('find_rule_matches',search);assert.equal(all.matches.length,2);
+    const [first,second]=all.matches;
+    assert.deepEqual((await call('find_rule_matches',{...search,ids:second.ids})).matches,[second]);
+    await assert.rejects(()=>call('apply_rule',{revision:2,...search}),/Missing match/);
+    await assert.rejects(()=>call('apply_rule',{...choose(first,2),match:'bad'}),/direction/);
+    const afterOne=R.apply(app.room.doc,action(first)).document;
+    const undoMatch=R.matches(afterOne,rule.id,'reverse')[0];
+    await assert.rejects(()=>call('animate_transformation',{revision:2,mode:'direct',steps:[
+      {commands:[action(first)]},{commands:[action(undoMatch)]}
+    ]}),/revisits/);
+    assert.equal((await read()).revision,2);
+    await click('#theory');await delay(200);await click('[data-act=findRule][data-dir=forward]');await click('.matchRow');
+    await waitFor('dialog.open&&theoremUI.expected===2');
+    const loc=d.geometry.nodes[q];
+    await call('edit_diagram',{revision:2,mode:'direct',commands:[{type:'move',id:q,x:loc.x+12,y:loc.y}]});
+    await waitFor('s.revision===3 && dialog.querySelector("[type=submit]").disabled && !Motion.active');
+    await screenshot('stale-preview');await click('dialog [data-act=close]');
+    await assert.rejects(()=>call('apply_rule',choose(second,2,'direct')),/Stale/);
+    check('Explicit match keys, selection filtering, cyclic plan rejection and a disabled stale browser preview');
+    const fresh=await call('find_rule_matches',search);
+    const m=fresh.matches[1],before=await read();
+    await call('highlight_elements',{revision:3,ids:m.ids,message:'Use only the lower two boxes.'});
+    await call('apply_rule',choose(m,3));
+    await waitFor('live.proposal?.kind==="user axiom"');
+    await click('#ai');await delay(180);await click('#review [data-act=preview]');
+    assert.equal(await ev('doc().math.nodes.filter(n=>n.generator==="P").length'),2);
+    assert.deepEqual((await read()).document,before.document);
+    await screenshot('agent-axiom-preview');
+    await click('#review [data-act=accept]');await waitFor('!preview && s.revision===4&&!Motion.active');
+    const after=await read();assert.deepEqual(after.document,await ev('s.doc'));
+    assert.equal((await call('compare_diagrams',{target:before})).status,'unknown');
+    assert.equal((await call('compare_diagrams',{target:after.document})).status,'equal');
+    const e=(await call('get_history')).events.at(-1);
+    assert.equal(e.actor,'ai');assert.equal(e.kind,'user axiom');assert.equal(e.axiom.match,m.key);
+    await key('z',2);await waitFor('s.revision===5&&!Motion.active');
+    assert.deepEqual((await read()).document,before.document);
+    await assert.rejects(()=>call('apply_rule',choose(m,4,'direct')),/Stale/);
+    check('AI preview changed no shared data until approved. Human undo and free-only comparisons visible across MCP');
+    const mm=(await call('find_rule_matches',search)).matches[0];
+    const pos=await at(mark(0));await mouse('mousePressed',pos,1);await delay(130);
+    await assert.rejects(()=>call('apply_rule',choose(mm,5,'direct')),/gesture/);
+    await mouse('mouseReleased',pos);await delay(110);
+    await click(mark(1),8);await delay(160);
+    const rehearsal=await promisify(execFile)(process.execPath,['demo.cjs'],{cwd:root,env:{...process.env,WEAVE_TEST_PROFILE:profile},windowsHide:true,timeout:16000});
+    assert.match(rehearsal.stdout,/User axiom/);
+    await waitFor('live.proposal?.steps?.length===1');await click('#review [data-act=accept]');
+    await waitFor('live.run && s.revision===5');await key('Escape');await waitFor('!live.run');await delay(910);
+    assert.equal((await read()).revision,5);
+    const applied=await call('apply_rule',choose(mm,5,'direct'));
+    assert.ok(applied.applied);await waitFor('s.revision===6&&!Motion.active');
+    const expansion=(await call('find_rule_matches',{...search,direction:'reverse'})).matches[0];
+    await call('animate_transformation',{revision:6,mode:'direct',steps:[{commands:[action(expansion)],duration:650,pause:0}]});
+    await waitFor('s.revision===7&&!live.run&&!Motion.active');
+    final=await ev('s.doc');assert.equal(final.math.nodes.filter(n=>n.generator==='P').length,3);
+    assert.deepEqual((await read()).document,final);
+    assert.deepEqual(b.errors,[]);
+    check('Real gesture lock, scripted demo, interruption before commit, direct reduction and animated reverse expansion');
+  }catch(e){
+    console.error(await ev(`({rev:s.revision,notice:document.querySelector("#message").textContent,selected,drawer,dialog:dialog.open,mode:live?.access,review:live.proposal?.label})`),b.errors);
+    await screenshot('axioms-failure');throw e;
+  }finally{cli.close();await b.close();await app.close();}
+  const restarted=await launch({port:0,folder});
+  try{
+    assert.deepEqual(restarted.room.doc,final);
+    assert.equal(restarted.room.access,'review');
+    assert.equal(restarted.room.s.events.at(-1).kind,'user axiom');
+    check('Private session restart preserved the rule and provenance, and reset agent permission');
+  }finally{await restarted.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

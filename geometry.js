@@ -1,0 +1,241 @@
+'use strict';
+var Geometry = ((M) => {
+  const N=48;
+  const {node,signature,portType,boundary,ensure}=M;
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const smooth=t=>t*t*(3-2*t);
+  const base=(a,b,t)=>({x:mix(a.x,b.x,smooth(t)),y:mix(a.y,b.y,t)});
+  function port(d,side,[k,i]) {
+    const n=node(d,k),b=d.geometry.nodes[k],out=side==='from';
+    if(boundary(n))return {x:b.x,y:b.y};
+    const count=signature(d,n)[out?'outputs':'inputs'].length;
+    const pitch=n.kind==='braid'?b.width:(count<=1?0:(b.width-40)/(count-1));
+    return {x:b.x+(i-(count-1)/2)*pitch,y:b.y+(out?1:-1)*b.height/2};
+  }
+  function knots(a,b,bends=[]) {
+    return Array.from({length:N+1},(_,i)=>{
+      const p=base(a,b,i/N),offset=bends[i-1];
+      return offset?{x:p.x+offset[0],y:p.y+offset[1]}:p;
+    });
+  }
+  const points=(d,w)=>knots(port(d,'from',w.from),port(d,'to',w.to),d.geometry.wires[w.id].bends);
+  const strand=(d,n,i)=>knots(port(d,'to',[n.id,i]),port(d,'from',[n.id,1-i]));
+  function offsets(ps) {
+    return ps.slice(1,-1).map((p,i)=>{
+      const a=base(ps[0],ps[N],(i+1)/N);
+      return [p.x-a.x,p.y-a.y];
+    });
+  }
+  function sample(ps,t) {
+    const i=clamp(Math.floor(t*N),0,N-1),f=clamp(t*N-i,0,1);
+    return {x:mix(ps[i].x,ps[i+1].x,f),y:mix(ps[i].y,ps[i+1].y,f)};
+  }
+  const round=x=>Math.round(x*100)/100;
+  const xy=p=>`${round(p.x)} ${round(p.y)}`;
+  // Limit the vertical tangents so a monotonically descending interval cannot
+  // acquire a hidden reversal between knots. Horizontal motion stays unconstrained.
+  function ySlope(prev,here,next){
+    const u=here.y-prev.y,v=next.y-here.y;
+    if(u*v<=0)return 0;
+    return Math.sign(u)*Math.min(Math.abs((u+v)/2),1.5*Math.abs(u),1.5*Math.abs(v));
+  }
+  function path(ps) {
+    let s='M'+xy(ps[0]);
+    for(let i=1;i<ps.length;i++){
+      const a=ps[i-2]??ps[0],b=ps[i-1],c=ps[i],d=ps[i+1]??c;
+      s+=`C${round(b.x+(c.x-a.x)/6)} ${round(b.y+ySlope(a,b,c)/3)} ${round(c.x-(d.x-b.x)/6)} ${round(c.y-ySlope(b,c,d)/3)} ${xy(c)}`;
+    }
+    return s;
+  }
+  function simple(a,b) {
+    return `M${xy(a)}C${round(a.x)} ${round(mix(a.y,b.y,1/3))} ${round(b.x)} ${round(mix(a.y,b.y,2/3))} ${xy(b)}`;
+  }
+  function nearest(ps,q) {
+    let best={distance:Infinity};
+    for(let i=1;i<ps.length;i++){
+      const a=ps[i-1],b=ps[i],dx=b.x-a.x,dy=b.y-a.y;
+      const u=clamp(((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+      const p={x:a.x+u*dx,y:a.y+u*dy},distance=dist(p,q);
+      if(distance<best.distance)best={distance,p,t:(i-1+u)/(ps.length-1)};
+    }
+    return best;
+  }
+  // Pull a smooth neighbourhood in material coordinates. The two ends stay pinned.
+  function pull(ps,t,dx,dy,radius) {
+    t=clamp(t,1/N,1-1/N);
+    const length=ps.slice(1).reduce((s,p,i)=>s+dist(p,ps[i]),0);
+    const r=radius??clamp(148/Math.max(1,length),0.12,0.83);
+    const weights=ps.map((_,i)=>{
+      const u=i/N;
+      const fade=smooth(Math.min(1,u/Math.min(t,r*0.62),(1-u)/Math.min(1-t,r*0.62)));
+      return Math.max(0,1-((u-t)/r)**2)**3*fade;
+    });
+    const i=Math.floor(t*N),scale=mix(weights[i],weights[i+1],t*N-i);
+    return offsets(ps.map((p,i)=>({x:p.x+dx*weights[i]/scale,y:p.y+dy*weights[i]/scale})));
+  }
+  function rect(b,pad=0) {
+    return {left:b.x-b.width/2-pad,top:b.y-b.height/2-pad,right:b.x+b.width/2+pad,bottom:b.y+b.height/2+pad};
+  }
+  const inside=(r,p)=>p.x>=r.left && p.x<=r.right && p.y>=r.top && p.y<=r.bottom;
+  const overlap=(a,b)=>a.left<=b.right && a.right>=b.left && a.top<=b.bottom && a.bottom>=b.top;
+  function bounds(d,selected) {
+    const ps=[];
+    for(const n of d.math.nodes){
+      if(selected && !selected.includes(n.id))continue;
+      const b=d.geometry.nodes[n.id],r=rect(b,boundary(n)?38:12);
+      ps.push({x:r.left,y:r.top},{x:r.right,y:r.bottom});
+    }
+    for(const w of d.math.wires)if(!selected||selected.includes(w.id))ps.push(...points(d,w));
+    if(!ps.length)return null;
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    for(const p of ps){left=Math.min(left,p.x);top=Math.min(top,p.y);right=Math.max(right,p.x);bottom=Math.max(bottom,p.y);}
+    return {left,top,right,bottom,width:right-left,height:bottom-top,x:(left+right)/2,y:(top+bottom)/2};
+  }
+  function intersection(a,b,c,d) {
+    const x=b.x-a.x,y=b.y-a.y,u=d.x-c.x,v=d.y-c.y,e=c.x-a.x,f=c.y-a.y,det=x*v-y*u;
+    if(Math.abs(det)<1e-9) {
+      if(Math.abs(e*y-f*x)>1e-7)return;
+      const sq=x*x+y*y;
+      if(sq<1e-9)return;
+      const t0=(e*x+f*y)/sq,t1=t0+(u*x+v*y)/sq;
+      const l=Math.max(0,Math.min(t0,t1)),h=Math.min(1,Math.max(t0,t1));
+      if(l>h+1e-8)return;
+      return {x:a.x+x*(l+h)/2,y:a.y+y*(l+h)/2,t:(l+h)/2,s:0,overlap:true};
+    }
+    const t=(e*v-f*u)/det,s=(e*y-f*x)/det;
+    if(t< -1e-8||t>1+1e-8||s< -1e-8||s>1+1e-8)return;
+    return {x:a.x+t*x,y:a.y+t*y,t,s};
+  }
+  function segmentInRect(p,q,box){
+    if(inside(box,p)||inside(box,q))return true;
+    if(Math.max(p.x,q.x)<box.left||Math.min(p.x,q.x)>box.right||Math.max(p.y,q.y)<box.top||Math.min(p.y,q.y)>box.bottom)return false;
+    // Clip a potentially long segment to the open interior of the rectangle.
+    let lo=0,hi=1;
+    for(const [a,b,u,v] of [[p.x,q.x,box.left,box.right],[p.y,q.y,box.top,box.bottom]]){
+      if(a===b)continue;
+      const x=(u-a)/(b-a),y=(v-a)/(b-a);
+      lo=Math.max(lo,Math.min(x,y));hi=Math.min(hi,Math.max(x,y));
+    }
+    return lo<=hi;
+  }
+  function extent(ps){
+    const xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);
+    return {left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};
+  }
+  function crossPoints(p,q,self=false) {
+    const hits=[];
+    for(let i=1;i<p.length;i++){
+      const a=p[i-1],b=p[i];
+      for(let j=self?i+2:1;j<q.length;j++){
+        const c=q[j-1],d=q[j];
+        if(Math.min(a.y,b.y)>Math.max(c.y,d.y)||Math.max(a.y,b.y)<Math.min(c.y,d.y)||
+          Math.min(a.x,b.x)>Math.max(c.x,d.x)||Math.max(a.x,b.x)<Math.min(c.x,d.x))continue;
+        const h=intersection(a,b,c,d);
+        if(h && !hits.some(k=>dist(h,k)<5)) {
+          hits.push({...h,t:(i-1+h.t)/N,s:(j-1+h.s)/N});
+          if(hits.length>=8)return hits;
+        }
+      }
+    }
+    return hits;
+  }
+  function order(d) {
+    const sort=(list)=>[...list].sort((a,b)=>d.geometry.nodes[a].x-d.geometry.nodes[b].x);
+    return {type:'order',inputs:sort(d.math.inputs),outputs:sort(d.math.outputs)};
+  }
+  function inspect(d) {
+    const {math:m,geometry:g}=d, issues=[],hits=[],badWires=new Set(),open=[],used=new Set(),strands=[];
+    const issue=(code,message,ids)=>issues.push({code,message,ids});
+    for(const w of m.wires){
+      for(const side of ['from','to'])used.add(M.portKey(side,w[side]));
+      const a=portType(d,'from',w.from),b=portType(d,'to',w.to);
+      if(a!==b){
+        issue('type',`Type mismatch · ${M.label(d,a)} → ${M.label(d,b)}`,[w.id]);
+        badWires.add(w.id);
+      }
+      const ps=points(d,w);
+      strands.push({id:w.id,ps,w});
+      if(ps.some((p,i)=>i>0 && p.y<=ps[i-1].y)){
+        issue('reverse','A strand turns back or runs sideways',[w.id]);
+        badWires.add(w.id);
+      }
+      if(crossPoints(ps,ps,true).length)issue('loop','A strand crosses itself',[w.id]);
+    }
+    for(const n of m.nodes){
+      for(const p of M.ports(d,n))if(!used.has(M.portKey(p.side,p.p)))open.push(p);
+      if(n.kind==='braid')for(const i of [0,1])strands.push({id:n.id,ps:strand(d,n,i),i});
+    }
+    if(open.length)issue('open',`${open.length} open port${open.length===1?'':'s'}`,Array.from(new Set(open.map(p=>p.p[0]))));
+    const orderCmd=order(d);
+    if(!M.same(m.inputs,orderCmd.inputs)||!M.same(m.outputs,orderCmd.outputs))issue('order','Boundary order differs from the drawing',[...m.inputs,...m.outputs]);
+    for(const list of [m.inputs,m.outputs]){
+      if(list.some((k,i)=>i && g.nodes[k].x===g.nodes[list[i-1]].x))issue('alignment','Separate boundary points horizontally',list);
+    }
+    for(const s of strands)s.extent=extent(s.ps);
+    const inner=m.nodes.filter(n=>!boundary(n));
+    const ymax=Math.max(...m.inputs.map(k=>g.nodes[k].y)),ymin=Math.min(...m.outputs.map(k=>g.nodes[k].y));
+    if(ymax>=ymin || inner.some(n=>{const r=rect(g.nodes[n.id]);return r.top<=ymax || r.bottom>=ymin;}))
+      issue('boundary','Keep inputs above and outputs below the calculation',[...m.inputs,...m.outputs]);
+    for(let i=0;i<inner.length;i++){
+      const a=inner[i],r=rect(g.nodes[a.id],-0.1);
+      for(const b of inner.slice(i+1))if(overlap(r,rect(g.nodes[b.id])))issue('collision','Overlapping diagram elements',[a.id,b.id]);
+      for(const s of strands){
+        if(a.id===s.id||!overlap(r,s.extent))continue;
+        if(s.ps.some((p,i)=>i && segmentInRect(s.ps[i-1],p,r))){
+          issue('collision',a.kind==='box'?'A strand passes through a box':'A strand enters the crossing from the side',[a.id,s.id]);
+        }
+      }
+    }
+    for(let i=0;i<strands.length;i++)for(const b of strands.slice(i+1)){
+      const a=strands[i];
+      if(a.id===b.id||!overlap(a.extent,b.extent))continue;
+      for(const h of crossPoints(a.ps,b.ps)) {
+        if(a.w && b.i!=null) {
+          const isPort=(h.t<1e-6 && a.w.from[0]===b.id && 1-a.w.from[1]===b.i) ||
+                       (h.t>1-1e-6 && a.w.to[0]===b.id && a.w.to[1]===b.i);
+          if(isPort && (h.s<1e-6 || h.s>1-1e-6))continue;
+        }
+        if(!hits.some(m=>m.a===a.id && m.b===b.id))issue('intersection','Unmarked intersection · choose over or under',[a.id,b.id]);
+        hits.push({...h,a:a.id,b:b.id,convertible:!!(a.w && b.w && !h.overlap)});
+      }
+    }
+    const status=issues.some(i=>i.code==='type')?'Ill-typed':open.length?'Incomplete':issues.length?'Exploratory':'Well typed';
+    return {status,issues,hits,badWires,open};
+  }
+  // Promote two crossing segments only on explicit request. Retain exterior bends.
+  function promote(d,h,sign) {
+    ensure(h?.convertible,'Separate these strands first, then insert a crossing');
+    const wa=M.wire(d,h.a),wb=M.wire(d,h.b),p=points(d,wa),q=points(d,wb);
+    ensure([p,q].every(ps=>ps.every((s,i)=>!i||s.y>ps[i-1].y)),'Make the two strands descend first');
+    const half=Math.min(60,...[p,q].flatMap(ps=>[(h.y-ps[0].y)*0.76,(ps[N].y-h.y)*0.76]));
+    ensure(half>=13,'Move this intersection further from its endpoints');
+    function atY(ps,y){
+      const i=ps.findIndex(p=>p.y>=y);
+      return (i-1+(y-ps[i-1].y)/(ps[i].y-ps[i-1].y))/N;
+    }
+    const a=[wa,wb].map((w,i)=>{
+      const ps=i?q:p,top=atY(ps,h.y-half),bot=atY(ps,h.y+half);
+      return {w,ps,top,bot,x:sample(ps,top).x,end:sample(ps,bot).x};
+    }).sort((a,b)=>a.x-b.x);
+    ensure(a[0].end>a[1].end,'These strands do not exchange places cleanly');
+    const width=clamp(((a[1].x-a[0].x)+(a[0].end-a[1].end))/2,38,170),k=M.id('beta');
+    const commands=[{type:'remove',ids:[wa.id,wb.id]},
+      {type:'add',kind:'braid',id:k,x:h.x,y:h.y,width,height:2*half,sign,types:a.map(({w})=>portType(d,'from',w.from))}];
+    a.forEach(({w,ps,top,bot},i)=>{
+      for(const before of [true,false]){
+        const endX=h.x+(i?1:-1)*(before?1:-1)*width/2;
+        const delta=endX-sample(ps,before?top:bot).x;
+        const segment=Array.from({length:N+1},(_,j)=>{
+          const t=j/N,p=sample(ps,before?t*top:mix(bot,1,t));
+          p.x+=delta*smooth(before?t:1-t);return p;
+        });
+        commands.push({type:'connect',id:before?w.id:M.id('w'),from:before?w.from:[k,1-i],to:before?[k,i]:w.to,bends:offsets(segment)});
+      }
+    });
+    return commands;
+  }
+  return {port,points,knots,strand,offsets,path,simple,nearest,pull,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,order};
+})(typeof module==='object'?require('./model.js'):Model);
+if(typeof module==='object')module.exports=Geometry;

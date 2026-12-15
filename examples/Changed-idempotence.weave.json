@@ -1,0 +1,287 @@
+{
+  "format": "weave/1",
+  "title": "Projectors",
+  "math": {
+    "objects": [
+      {
+        "id": "X"
+      },
+      {
+        "id": "Y"
+      }
+    ],
+    "generators": [
+      {
+        "id": "P",
+        "inputs": [
+          "X"
+        ],
+        "outputs": [
+          "X"
+        ]
+      },
+      {
+        "id": "Q",
+        "inputs": [
+          "Y"
+        ],
+        "outputs": [
+          "Y"
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "id": "input1",
+        "kind": "input",
+        "object": "X"
+      },
+      {
+        "id": "input3",
+        "kind": "input",
+        "object": "Y"
+      },
+      {
+        "id": "output5",
+        "kind": "output",
+        "object": "X"
+      },
+      {
+        "id": "output7",
+        "kind": "output",
+        "object": "Y"
+      },
+      {
+        "id": "box9",
+        "kind": "box",
+        "generator": "P"
+      },
+      {
+        "id": "box10",
+        "kind": "box",
+        "generator": "Q"
+      },
+      {
+        "id": "box11",
+        "kind": "box",
+        "generator": "P"
+      },
+      {
+        "id": "box13",
+        "kind": "box",
+        "generator": "P"
+      }
+    ],
+    "wires": [
+      {
+        "id": "entry2",
+        "from": [
+          "input1",
+          0
+        ],
+        "to": [
+          "box9",
+          0
+        ]
+      },
+      {
+        "id": "entry4",
+        "from": [
+          "input3",
+          0
+        ],
+        "to": [
+          "box10",
+          0
+        ]
+      },
+      {
+        "id": "link12",
+        "from": [
+          "box9",
+          0
+        ],
+        "to": [
+          "box11",
+          0
+        ]
+      },
+      {
+        "id": "link14",
+        "from": [
+          "box11",
+          0
+        ],
+        "to": [
+          "box13",
+          0
+        ]
+      },
+      {
+        "id": "exit6",
+        "from": [
+          "box13",
+          0
+        ],
+        "to": [
+          "output5",
+          0
+        ]
+      },
+      {
+        "id": "exit8",
+        "from": [
+          "box10",
+          0
+        ],
+        "to": [
+          "output7",
+          0
+        ]
+      }
+    ],
+    "inputs": [
+      "input1",
+      "input3"
+    ],
+    "outputs": [
+      "output5",
+      "output7"
+    ]
+  },
+  "geometry": {
+    "labels": {
+      "X": {
+        "label": "X",
+        "color": "#315ed2"
+      },
+      "Y": {
+        "label": "Y",
+        "color": "#d16a30"
+      },
+      "P": {
+        "label": "p"
+      },
+      "Q": {
+        "label": "q"
+      }
+    },
+    "nodes": {
+      "input1": {
+        "x": -87,
+        "y": -226,
+        "width": 0,
+        "height": 0
+      },
+      "input3": {
+        "x": 87,
+        "y": -226,
+        "width": 0,
+        "height": 0
+      },
+      "output5": {
+        "x": -87,
+        "y": 226,
+        "width": 0,
+        "height": 0
+      },
+      "output7": {
+        "x": 87,
+        "y": 226,
+        "width": 0,
+        "height": 0
+      },
+      "box9": {
+        "x": -87,
+        "y": -124,
+        "width": 90,
+        "height": 60
+      },
+      "box10": {
+        "x": 87,
+        "y": -124,
+        "width": 90,
+        "height": 60
+      },
+      "box11": {
+        "x": -87,
+        "y": 0,
+        "width": 90,
+        "height": 60
+      },
+      "box13": {
+        "x": -87,
+        "y": 124,
+        "width": 90,
+        "height": 60
+      }
+    },
+    "wires": {
+      "entry2": {
+        "bends": []
+      },
+      "entry4": {
+        "bends": []
+      },
+      "link12": {
+        "bends": []
+      },
+      "link14": {
+        "bends": []
+      },
+      "exit6": {
+        "bends": []
+      },
+      "exit8": {
+        "bends": []
+      }
+    }
+  },
+  "theory": {
+    "format": "weave-theory/1",
+    "name": "Idempotent processes",
+    "rules": [
+      {
+        "format": "weave-rule/1",
+        "id": "idempotent",
+        "name": "Idempotence",
+        "left": {
+          "inputs": [
+            "X"
+          ],
+          "steps": [
+            {
+              "at": 0,
+              "generator": "P"
+            },
+            {
+              "at": 0,
+              "generator": "P"
+            },
+            {
+              "at": 0,
+              "generator": "P"
+            }
+          ],
+          "outputs": [
+            "X"
+          ]
+        },
+        "right": {
+          "inputs": [
+            "X"
+          ],
+          "steps": [
+            {
+              "generator": "P",
+              "at": 0
+            }
+          ],
+          "outputs": [
+            "X"
+          ]
+        }
+      }
+    ]
+  }
+}

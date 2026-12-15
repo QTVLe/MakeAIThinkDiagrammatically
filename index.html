@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Weave · String diagrams</title>
+<link rel="icon" href="weave.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theory.css">
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="sketchbook.css">
+<script defer src="model.js"></script>
+<script defer src="geometry.js"></script>
+<script defer src="cuts.js"></script>
+<script defer src="theory.js"></script>
+<script defer src="block-law.js"></script>
+<script defer src="rules.js"></script>
+<script defer src="journal.js"></script>
+<script defer src="recording.js"></script>
+<script defer src="view.js"></script>
+<script defer src="motion.js"></script>
+<script defer src="live.js"></script>
+<script defer src="review.js"></script>
+<script defer src="timeline.js"></script>
+<script defer src="presentation.js"></script>
+<script defer src="playback.js"></script>
+<script defer src="examples.js"></script>
+<script defer src="theory-ui.js"></script>
+<script defer src="equations.js"></script>
+<script defer src="editing.js"></script>
+<script defer src="studio.js"></script>
+<script defer src="lessons.js"></script>
+<script defer src="compare.js"></script>
+<script defer src="assembly.js"></script>
+<script defer src="sketchbook.js"></script>
+<script defer src="advice.js"></script>
+<script defer src="inbox.js"></script>
+<script defer src="advice-ui.js"></script>
+<script defer src="workspace.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="weave.svg" alt="" width="32" height="32"><b>Weave</b><button id="labAbout" data-act="labAbout" aria-label="Try the lab" title="Try the lab">Lab</button></div>
+  <span class="divider"></span>
+  <button id="document" title="Switch examples, open or rename a diagram"><span id="title">Naturality</span><i data-icon="down"></i></button>
+  <span id="sync" role="status"></span><span class="spacer"></span>
+  <button id="theory" data-act="theory" title="Theory and rules (T)" aria-label="Theory and rules"><i data-icon="book"></i><span>Theory</span></button>
+  <button id="save" title="Save a copy (Ctrl+S)" aria-label="Save a copy"><i data-icon="download"></i><span>Save</span></button>
+  <button id="history" title="Transformation history (H)" aria-label="Transformation history"><i data-icon="history"></i><span>History</span></button>
+  <button id="ai" title="AI collaboration" aria-label="AI collaboration"><i data-icon="stars"></i><span>AI</span></button>
+</header>
+<main>
+  <aside id="palette">
+    <div class="sideTitle"><h2>Signature</h2><button data-act="palette" aria-label="Collapse palette" title="Collapse palette (P)"><i data-icon="panel"></i></button></div>
+    <div class="scroll">
+      <div class="sectionHead"><h3>Objects</h3><button data-act="object" title="Define an object" aria-label="Define an object"><i data-icon="plus"></i></button></div>
+      <div class="objects" id="objects"></div>
+      <div class="sectionHead"><h3>Morphisms</h3><button data-act="generator" title="Define a morphism" aria-label="Define a morphism"><i data-icon="plus"></i></button></div>
+      <div id="morphisms"></div>
+      <div class="sectionHead"><h3>Braiding</h3></div>
+      <div class="crossings" id="braids"></div>
+      <div id="paletteHint">Drag a piece onto the canvas, or click to place it. Tap two open ports to connect.</div>
+      <button id="learnShortcut" data-act="lessons"><i data-icon="book"></i>Learn by doing</button>
+    </div>
+    <div class="sideFoot"><button data-act="help"><i data-icon="help"></i>Quick guide</button><kbd>?</kbd></div>
+  </aside>
+  <section id="canvas" aria-label="String diagram editor">
+    <svg id="board" role="application" aria-label="Diagram. Drag a box to move or pull a wire anywhere to bend it." tabindex="0" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="0.95" fill="#ced5e0"/></pattern>
+        <filter id="shadow" x="-40%" y="-50%" width="180%" height="210%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#233956" flood-opacity=".09"/></filter>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#grid)"/>
+      <g id="scene"><g id="drawing"></g><g id="presence" pointer-events="none"></g><g id="overlay" pointer-events="none"></g></g>
+    </svg>
+    <div id="matchPins" role="group" aria-label="Preview an equation match" hidden></div>
+    <button class="float" id="showPalette" data-act="palette" title="Show signature (P)" aria-label="Show signature" hidden><i data-icon="panel"></i></button>
+    <div id="tools" class="float toolbar" role="toolbar" aria-label="Drawing tools">
+      <button data-act="quick" title="Find a piece or action (/)" aria-label="Find a piece or action"><i data-icon="plus"></i></button>
+      <button data-act="select" class="active" title="Select &amp; shape (V)" aria-label="Select and shape"><i data-icon="arrow"></i></button>
+      <button data-act="pan" title="Pan (Space + drag)" aria-label="Pan"><i data-icon="hand"></i></button>
+      <span class="divider"></span>
+      <button data-act="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button data-act="redo" aria-label="Redo" title="Redo (Ctrl+Y)"><i data-icon="redo"></i></button>
+      <span class="divider"></span>
+      <button data-act="moves" title="Checked moves (M)" aria-label="Checked moves"><i data-icon="flip"></i><span>Moves</span></button>
+    </div>
+    <div id="empty" hidden><h1>Start with a strand</h1><p>Choose an object for an identity wire, or place a box and pull from a port.</p><button type="button" data-act="quick" class="primary">Choose a piece</button></div>
+    <div id="context" class="float toolbar" hidden></div>
+    <div id="review" class="float toolbar" aria-live="polite" hidden></div>
+    <div id="message" role="status" aria-live="polite" hidden></div>
+    <button id="status" class="float" data-act="status" title="Inspect typing and drawing"></button>
+    <div id="zoom" class="float toolbar">
+      <button data-act="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+      <button data-act="scale" title="Actual size">100%</button>
+      <button data-act="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+      <span class="divider"></span>
+      <button data-act="fit" title="Fit diagram (F)" aria-label="Fit diagram"><i data-icon="fit"></i></button>
+    </div>
+  </section>
+  <aside id="drawer" hidden></aside>
+</main>
+<div id="announcement" class="sr" aria-live="polite"></div>
+<dialog id="dialog"></dialog>
+<input type="file" accept=".json,application/json" id="adviceFile" aria-label="Open Weave advice" hidden>
+<input type="file" accept=".json,application/json" id="file" aria-label="Open diagram file" hidden>
+</body>
+</html>

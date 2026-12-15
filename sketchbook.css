@@ -1,0 +1,40 @@
+/* Personal copies live in the browser. The live drawing remains visible behind the dialog. */
+dialog:has(#bookBody){width:min(750px,95vw);max-width:calc(100% - 22px)}
+#bookBody .bookHint{font-size:13px;margin:0 0 12px;color:var(--muted)}
+.keepActions,.sketchExtra{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.keepActions button{min-width:0;white-space:normal}
+.sketchExtra button{font-size:13px;min-height:33px}
+.sketchExtra button.danger{margin-left:auto}
+#sketchSearch{margin:16px 0 12px;width:100%}
+.bookGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:12px;max-height:52vh;overflow:auto;padding:3px}
+.bookCard{display:flex;flex-direction:column;align-items:stretch;gap:7px;justify-content:flex-start;white-space:normal;min-width:0;height:auto;border:1px solid var(--line);border-radius:14px;text-align:left;padding:10px;overflow-wrap:anywhere}
+.bookCard:hover,.sketchUse button:hover{border-color:#92acee;background:var(--soft)}
+.bookCard strong{font-size:15px}
+.bookCard>span{color:var(--muted);font-size:12px}
+.bookCard .sig,.snapshotPreview .sig{display:flex;flex-wrap:wrap;align-items:center;gap:4px;white-space:normal;overflow-wrap:anywhere}
+.bookCard .diagramThumb{height:154px}
+.bookCard:only-child .diagramThumb{height:210px}
+.emptyBook{padding:16px;margin-top:15px;text-align:center;border:1px dashed #b6c7e4;border-radius:16px}
+.emptyBook .diagramThumb{height:210px}
+.emptyBook p{max-width:47ch;margin:12px auto}
+.snapshotPreview{border-radius:12px;background:#f6f9ff;padding:12px;margin:13px 0}
+.snapshotPreview .sig{margin-top:8px;justify-content:center}
+.snapshotPreview .diagramThumb{height:clamp(130px,26vh,236px)}
+#sketchDetail>.row{flex-wrap:wrap;gap:6px}
+#sketchDetail p{margin:11px 0;overflow-wrap:anywhere}
+.sketchUse{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.sketchUse button{border:1px solid var(--line);border-radius:12px;min-width:0;white-space:normal;text-align:left;justify-content:flex-start;align-items:flex-start;gap:11px;padding:13px}
+.sketchUse button>em,.sketchUse button>svg{flex-shrink:0;color:var(--blue)}
+.sketchUse button>em{font:25px/.8 Georgia,serif;width:18px;text-align:center}
+.sketchUse small{display:block;margin-top:4px;color:var(--muted);font-weight:400;font-size:12px}
+@media(max-width:500px){
+  #bookBody .bookGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .bookCard{padding:6px}
+  .bookCard:only-child{grid-column:1/-1}
+  .bookCard .diagramThumb{height:114px}
+  .sketchUse button{padding:10px 7px;gap:8px;font-size:13px}
+  .sketchUse button>em{font-size:21px}
+  .sketchUse small{font-size:11px}
+  .sketchExtra{gap:5px}
+  .sketchExtra button{font-size:12px;padding:4px 7px}
+}

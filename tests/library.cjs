@@ -1,0 +1,66 @@
+'use strict';
+const {startBrowser,delay,root}=require('./browser.cjs'),assert=require('node:assert/strict'),path=require('node:path');
+const R=require('../rules.js');
+(async()=>{
+  const b=await startBrowser(undefined,1350,830);
+  const {click,key,waitFor,evaluate:ev,screenshot}=b;
+  const tap=async sel=>{
+    await waitFor(`!!document.querySelector(${JSON.stringify(sel)})`);
+    await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'nearest'})`);await click(sel);
+  };
+  const type=t=>b.send('Input.insertText',{text:t});
+  const selector=a=>`[data-act="${a}"]`;
+  const act=a=>tap(selector(a));
+  const submit=async()=>{await tap('dialog [type=submit]');await waitFor('!dialog.open');};
+  try{
+    const dom=await b.send('DOM.getDocument');
+    const input=await b.send('DOM.querySelector',{nodeId:dom.root.nodeId,selector:'#file'});
+    const initial=await ev('s.doc');
+    await b.send('DOM.setFileInputFiles',{nodeId:input.nodeId,files:[path.join(root,'examples','Projectors.weave-theory.json')]});
+    await waitFor('dialog.open');await screenshot('import-theory');await tap('#merge');await delay(220);
+    assert.deepEqual(await ev('s.doc.math.nodes'),initial.math.nodes);
+    assert.deepEqual(await ev('s.doc.geometry.nodes'),initial.geometry.nodes);
+    assert.equal(await ev('s.doc.theory.rules[0].id'),'idempotent');
+    await tap('[data-act=startSide][data-side=left]');await submit();await waitFor(`s.doc.title==='Idempotence · left'`);
+    assert.equal(await ev('s.doc.math.nodes.filter(n=>n.generator==="P").length'),2);
+    await act('editRule');await act('compose');await act('appendStep');
+    await act('backStep');assert.equal(await ev('theoremUI.draft.build.steps.length'),0);
+    await act('appendStep');await screenshot('compose-rule');await act('useComposed');await act('nameRule');
+    await key('a',2);await type('A projector');await submit();
+    assert.equal(await ev('s.doc.theory.rules[0].name'),'A projector');
+    await tap('[data-act=startSide][data-side=right]');await submit();
+    assert.equal(await ev('s.doc.math.nodes.filter(n=>n.generator==="P").length'),1);
+    await tap('[data-act=findRule][data-dir=reverse]');await tap('.matchRow');await submit();await waitFor('!Motion.active');
+    assert.equal(await ev('s.doc.math.nodes.filter(n=>n.generator==="P").length'),2);
+    console.log('PASS Merged a portable library without touching the board, opened both sides, composed and renamed a rule and expanded it');
+    await tap('[data-act=theoryTab][data-id=symbols]');
+    await tap('.generatorDef [data-act=editSymbol][data-id=P]');
+    assert.equal(await ev("dialog.querySelectorAll('[data-add]').length"),0);
+    assert.match(await ev('dialog.innerText'),/A projector/);
+    await tap('dialog [data-act=copySymbol]');await tap('dialog [data-side=inputs][data-add=Y]');
+    await tap('dialog [data-side=inputs][data-shift="-1"]:not(:disabled)');
+    await screenshot('edit-signature');await submit();
+    assert.deepEqual(await ev('s.doc.math.generators.at(-1).inputs'),['Y','X']);
+    assert.deepEqual(await ev('M.generator(s.doc,"P").inputs'),['X']);
+    console.log('PASS In-use signature protected, copied with different arity and reordered, existing occurrence and rule preserved');
+    await tap('#document');await tap('[data-act=example][data-id=double]');await waitFor('s.doc.title==="Two positive crossings"');
+    await act('newRule');await tap('[data-act=captureSide][data-side=left]');await act('ruleIdentity');await act('nameRule');
+    await type('Declare symmetry');await submit();
+    const source=await ev('s.doc');
+    assert.equal(R.find(source).some(a=>a.rule==='cancel'),false);
+    assert.deepEqual(source.theory.rules[0].left.steps.map(s=>s.sign),[1,1]);
+    await tap('[data-act=findRule][data-dir=forward]');await tap('.matchRow');await screenshot('symmetry-preview');await submit();
+    await waitFor('!Motion.active');const identity=await ev('s.doc');
+    assert.equal(await ev('s.events.at(-1).kind'),'user axiom');assert.equal(R.compare(identity,source).status,'unknown');
+    assert.equal(identity.math.nodes.some(n=>n.kind==='braid'),false);
+    await tap('[data-act=findRule][data-dir=reverse]');await tap('.matchRow');await submit();await waitFor('!Motion.active');
+    assert.deepEqual(await ev('s.doc.math.nodes.filter(n=>n.kind==="braid").map(n=>n.sign)'),[1,1]);
+    await act('editRule');await act('removeRule');await submit();assert.equal(await ev('s.doc.theory.rules.length'),0);
+    await key('z',2);assert.equal(await ev('s.doc.theory.rules.length'),1);
+    console.log('PASS Captured two positives against identity strictly as a user equation, checked reverse signs and undoable rule deletion');
+    assert.deepEqual(b.errors,[]);
+  }catch(e){
+    console.error(e.message.slice(0,350),e.stack?.split('\n').slice(-4),b.errors,await ev(`({title:s.doc.title,rev:s.revision,drawer,issue:theoremUI.error,error:dialog.open&&dialog.innerText.slice(-280),msg:$('#message').textContent})`));
+    await screenshot('library-failure');process.exitCode=1;
+  }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

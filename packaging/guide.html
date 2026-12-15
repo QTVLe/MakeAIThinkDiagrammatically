@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quick start · Weave 2.10</title>
+<link rel="icon" href="App/weave.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8fe;color:#283854;font:16px/1.58 'Segoe UI',system-ui,sans-serif}
+main{max-width:876px;margin:auto;padding:32px 22px 55px}
+header{display:flex;align-items:center;gap:13px}
+header strong{font-weight:700;font-size:25px;color:#152846}
+header span{font-size:14px;color:#516584}
+section{background:white;border:1px solid #dce5f6;border-radius:20px;margin:22px 0;padding:26px 32px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 192px;align-items:center;gap:26px}
+h1,h2,h3{color:#102748;letter-spacing:-.02em;line-height:1.21;margin:0 0 14px}
+h1{font-size:32px}h2{font-size:22px}h3{font-size:17px}
+p{margin:8px 0 14px}p:last-child{margin-bottom:0}
+a{color:#214eac;text-underline-offset:3px}
+a:focus-visible,summary:focus-visible{outline:3px solid #e98049;outline-offset:3px}
+.go{display:inline-flex;align-items:center;border-radius:9px;text-decoration:none;padding:10px 16px;background:#315ed2;color:white;font-weight:600;font-size:15px}
+.go:hover{background:#244bb0}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+li{padding:2px 0 5px 4px}
+ol,ul{padding-left:22px;margin:0}
+li::marker{color:#315ed2;font-weight:700}
+small,.sub{color:#536585;font-size:14px}
+b{color:#112b56}
+code,kbd{background:#eef3fb;color:#153d87;padding:2px 5px;border-radius:5px;font:14px Consolas,monospace;overflow-wrap:anywhere}
+summary{font-weight:600;cursor:pointer;color:#214eac;margin:2px 0}
+details{padding:14px 0;border-top:1px solid #e1e8f6}
+details:last-child{padding-bottom:0}
+details[open] summary{margin-bottom:10px}
+@media(max-width:680px){.hero,.cols{grid-template-columns:1fr}.hero svg{display:none}main{padding:16px 10px}section{padding:20px 18px}h1{font-size:26px}}
+@media print{body{background:white}section{break-inside:avoid}details>*{display:block}}
+</style>
+</head>
+<body><main>
+<header><img src="App/weave.svg" width="38" height="38" alt=""><strong>Weave</strong><span>2.10 Lab &nbsp; / &nbsp; Quick start</span></header>
+<section class="hero">
+<div>
+<h1>Draw with strings.</h1>
+<p>Extract the whole ZIP to a local folder. On 64-bit Windows, double-click <b>Weave.exe</b>. Keep its window open while you draw in your browser.</p>
+<p>For a single-file editor on any computer with a recent desktop browser, open the offline copy.</p>
+<a class="go" href="Offline/Weave-Lab.html">Open offline editor &nbsp; →</a>
+</div>
+<svg viewBox="0 0 190 230" role="img" aria-label="Two labeled boxes followed by an explicit braid">
+<g stroke-linecap="round" stroke-width="4" fill="none">
+<path d="M145 12V95 C145 152 45 140 45 200 V218" stroke="#da6b2b"/>
+<path d="M45 12V95 C45 152 145 140 145 200 V218" stroke="white" stroke-width="14"/>
+<path d="M45 12V95 C45 152 145 140 145 200 V218" stroke="#315ed2"/></g>
+<g stroke="#324e76" fill="white" stroke-width="1.5">
+<rect x="12" y="41" width="66" height="46" rx="10"/>
+<rect x="112" y="41" width="66" height="46" rx="10"/></g>
+<g text-anchor="middle" fill="#192947" font-size="25" font-family="Georgia,serif" font-style="italic">
+<text x="45" y="72">f</text><text x="145" y="72">g</text></g></svg>
+</section>
+<section>
+<h2>Your first diagram</h2>
+<ol>
+<li>Start with <b>Naturality</b>. Drag a box or pull a colored wire. Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> to undo. Use the braiding palette for a real overcrossing or undercrossing.</li>
+<li>Click the drawing title to switch examples or choose <b>Learn by doing</b>. Try <b>Theory</b> to add typed generators and user axioms.</li>
+<li>For a worked calculation choose <b>Open JSON file</b> from the title menu and select <b>Examples → Naturality.weave-recording.json</b>. Or read the <a href="Examples/Projector.weave-sheet.html">projector calculation</a>.</li>
+</ol>
+</section>
+<section>
+<h2>Send a copy to someone</h2>
+<div class="cols">
+<div><h3>The editor</h3>
+<p>Send the original ZIP for the Windows edition. For a much smaller download, choose <b>Share → Editor only</b> and send the HTML file. The recipient downloads it and opens it in a browser.</p></div>
+<div><h3>An editable drawing</h3>
+<p>Choose <b>Share → Editor with this drawing</b>. The HTML includes the current diagram, all labels, signature and rules. Edits to a shared copy need another <b>Share</b> or <b>Save</b> before closing.</p></div>
+</div>
+<p class="sub">Share creates a file on your computer. It never uploads anything. Copies are independent. Neither includes your journal, Sketchbook or account. For collaborators who already have Weave, use <b>Save</b> to send only a <code>.weave.json</code> drawing. Open programs and HTML only from sources you trust.</p>
+</section>
+<section>
+<h2>Optional local collaboration</h2>
+<p>In the Windows edition open <b>Naturality</b>, clear the selection with <kbd>Esc</kbd> and choose <b>Try MCP demo</b> in the Weave window. This scripted rehearsal works offline. Click <b>Preview</b> to see the proposed move. Choose <b>Apply</b> to keep it, or dismiss it.</p>
+<details><summary>Connect a compatible MCP client</summary>
+<p>Choose <b>Copy MCP setup</b> in the launcher. Merge the copied <code>weave</code> entry into a trusted client's <code>mcpServers</code> configuration. It starts the included local <code>App/node.exe</code> with <code>App/mcp.cjs</code>. Copy it again if you move the folder.</p>
+<p>Connected clients can inspect your drawing. Keep <b>AI → Preview first</b> for human approval of changes. Stop the local connection with <b>Quit Weave</b>. Only connect services you trust with your data.</p>
+</details>
+<details><summary>Ask Codex about a selection</summary>
+<p>Optional. Requires your own compatible, already signed-in Codex CLI and its normal workspace permissions. Choose <b>AI → Ask Codex</b>, read the disclosure, then <b>Ask once</b> only if you want to send the current diagram, rules and selection through that client. This uses your existing allowance. Advice is read-only. Review and apply a verified move yourself.</p>
+<p>If the client requires a trusted project, refuses access or is absent, continue editing locally or try the scripted demo. No account comes with Weave.</p>
+</details>
+<details><summary>Saved work, Windows requirements and recovery</summary>
+<p>Use a recent desktop Chrome or Edge. Windows edition targets Windows 10 or 11 x64 with .NET Framework 4.8. It includes the Node.js runtime and its <a href="App/Node-LICENSE.txt">license notices</a>. This build has no publisher signature. If Windows or your organization restricts running it, use the offline editor where allowed.</p>
+<p>Weave.exe uses only <code>127.0.0.1:43128</code> for the local room. Open one instance. To reconnect use <b>Open canvas</b>. If the port is busy, close other copies or use the offline editor.</p>
+<p>The Windows room saves edits under <code>%LOCALAPPDATA%\Weave\2.10-Lab</code>. The Sketchbook stays in this browser profile. Back up drawings with <b>Save</b> and export important recordings before changing computers, moving files or clearing browser storage. A shared HTML drawing opens at its embedded starting point each time.</p>
+<p>To remove the program, quit and delete the extracted folder. For recovery, quit first and keep a private backup of <code>session.json</code>. Renaming that file lets Weave start with a fresh sample. Keep the data directory private.</p>
+</details>
+</section>
+</main></body>
+</html>

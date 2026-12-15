@@ -1,0 +1,321 @@
+{
+  "format": "weave/1",
+  "title": "Yang–Baxter",
+  "math": {
+    "objects": [
+      {
+        "id": "A"
+      },
+      {
+        "id": "B"
+      },
+      {
+        "id": "Ap"
+      },
+      {
+        "id": "Bp"
+      }
+    ],
+    "generators": [
+      {
+        "id": "f",
+        "inputs": [
+          "A"
+        ],
+        "outputs": [
+          "Ap"
+        ]
+      },
+      {
+        "id": "g",
+        "inputs": [
+          "B"
+        ],
+        "outputs": [
+          "Bp"
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "id": "in0",
+        "kind": "input",
+        "object": "A"
+      },
+      {
+        "id": "in1",
+        "kind": "input",
+        "object": "B"
+      },
+      {
+        "id": "in2",
+        "kind": "input",
+        "object": "Ap"
+      },
+      {
+        "id": "out0",
+        "kind": "output",
+        "object": "Ap"
+      },
+      {
+        "id": "out1",
+        "kind": "output",
+        "object": "B"
+      },
+      {
+        "id": "out2",
+        "kind": "output",
+        "object": "A"
+      },
+      {
+        "id": "cross0",
+        "kind": "braid",
+        "types": [
+          "A",
+          "B"
+        ],
+        "sign": 1
+      },
+      {
+        "id": "cross1",
+        "kind": "braid",
+        "types": [
+          "A",
+          "Ap"
+        ],
+        "sign": 1
+      },
+      {
+        "id": "cross2",
+        "kind": "braid",
+        "types": [
+          "B",
+          "Ap"
+        ],
+        "sign": 1
+      }
+    ],
+    "wires": [
+      {
+        "id": "edge00",
+        "from": [
+          "in0",
+          0
+        ],
+        "to": [
+          "cross0",
+          0
+        ]
+      },
+      {
+        "id": "edge01",
+        "from": [
+          "in1",
+          0
+        ],
+        "to": [
+          "cross0",
+          1
+        ]
+      },
+      {
+        "id": "edge10",
+        "from": [
+          "cross0",
+          1
+        ],
+        "to": [
+          "cross1",
+          0
+        ]
+      },
+      {
+        "id": "edge11",
+        "from": [
+          "in2",
+          0
+        ],
+        "to": [
+          "cross1",
+          1
+        ]
+      },
+      {
+        "id": "edge20",
+        "from": [
+          "cross0",
+          0
+        ],
+        "to": [
+          "cross2",
+          0
+        ]
+      },
+      {
+        "id": "edge21",
+        "from": [
+          "cross1",
+          0
+        ],
+        "to": [
+          "cross2",
+          1
+        ]
+      },
+      {
+        "id": "end0",
+        "from": [
+          "cross2",
+          0
+        ],
+        "to": [
+          "out0",
+          0
+        ]
+      },
+      {
+        "id": "end1",
+        "from": [
+          "cross2",
+          1
+        ],
+        "to": [
+          "out1",
+          0
+        ]
+      },
+      {
+        "id": "end2",
+        "from": [
+          "cross1",
+          1
+        ],
+        "to": [
+          "out2",
+          0
+        ]
+      }
+    ],
+    "inputs": [
+      "in0",
+      "in1",
+      "in2"
+    ],
+    "outputs": [
+      "out0",
+      "out1",
+      "out2"
+    ]
+  },
+  "geometry": {
+    "labels": {
+      "A": {
+        "label": "A",
+        "color": "#3066d9"
+      },
+      "B": {
+        "label": "B",
+        "color": "#e57035"
+      },
+      "Ap": {
+        "label": "A′",
+        "color": "#098d83"
+      },
+      "Bp": {
+        "label": "B′",
+        "color": "#9258ce"
+      },
+      "f": {
+        "label": "f"
+      },
+      "g": {
+        "label": "g"
+      }
+    },
+    "nodes": {
+      "in0": {
+        "x": -168,
+        "y": -262,
+        "width": 0,
+        "height": 0
+      },
+      "in1": {
+        "x": 0,
+        "y": -262,
+        "width": 0,
+        "height": 0
+      },
+      "in2": {
+        "x": 168,
+        "y": -262,
+        "width": 0,
+        "height": 0
+      },
+      "out0": {
+        "x": -168,
+        "y": 262,
+        "width": 0,
+        "height": 0
+      },
+      "out1": {
+        "x": 0,
+        "y": 262,
+        "width": 0,
+        "height": 0
+      },
+      "out2": {
+        "x": 168,
+        "y": 262,
+        "width": 0,
+        "height": 0
+      },
+      "cross0": {
+        "x": -84,
+        "y": -146,
+        "width": 168,
+        "height": 110
+      },
+      "cross1": {
+        "x": 84,
+        "y": 0,
+        "width": 168,
+        "height": 110
+      },
+      "cross2": {
+        "x": -84,
+        "y": 146,
+        "width": 168,
+        "height": 110
+      }
+    },
+    "wires": {
+      "edge00": {
+        "bends": []
+      },
+      "edge01": {
+        "bends": []
+      },
+      "edge10": {
+        "bends": []
+      },
+      "edge11": {
+        "bends": []
+      },
+      "edge20": {
+        "bends": []
+      },
+      "edge21": {
+        "bends": []
+      },
+      "end0": {
+        "bends": []
+      },
+      "end1": {
+        "bends": []
+      },
+      "end2": {
+        "bends": []
+      }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {startBrowser,delay,runDir}=require('./browser.cjs'),{launch}=require('../server.cjs');
+const {client}=require('./collaboration.cjs'),R=require('../rules.js');
+(async()=>{
+  fs.mkdirSync(runDir,{recursive:true});
+  const folder=fs.mkdtempSync(path.join(runDir,'state-')),app=await launch({port:0,folder});
+  const cli=client(path.basename(folder)),b=await startBrowser(app.base+'/',1330,795);
+  const {waitFor,click,key,screenshot,evaluate:ev}=b,call=cli.call;
+  const tap=async sel=>{
+    await waitFor(`document.querySelector(${JSON.stringify(sel)})`);
+    await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'nearest'})`);
+    await click(sel);
+  };
+  const choose=async (button,code)=>{
+    await click('#stateGap');
+    for(const [key,windowsVirtualKeyCode]of [[button,code],['Enter',13]])for(const type of ['keyDown','keyUp'])await b.send('Input.dispatchKeyEvent',{type,key,windowsVirtualKeyCode});
+    await delay(180);
+  };
+  const applied=async rev=>waitFor(`s.revision===${rev}&&!live.pending&&!Motion.active`);
+  const find=async(ruleId,direction)=>call('find_rule_matches',{ruleId,direction});
+  try{
+    await cli.init();await waitFor('live?.ready');
+    await click('#document');await tap('dialog [data-act=examples]');
+    await tap('[data-act=theoryExample][data-id=unital]');await applied(1);await delay(240);
+    const initial=await ev('s.doc'),source=initial.math.nodes.find(n=>n.generator==='unit');
+    assert.equal(R.sound(initial).expression,'μ ∘ (η ⊗ 1(A))');
+    await screenshot('units');
+    await click('#drawing [data-key="'+source.id+'"]');
+    await tap('#context [data-act=placeState]');await choose('Home',36);
+    assert.equal(await ev(`$('#stateGap').value`),'');
+    await tap('dialog [type=submit]');await applied(2);
+    assert.equal((await call('get_diagram')).theory.status,'unknown');
+    assert.match(await ev(`$('#status').textContent`),/Choose state gap/);
+    await assert.rejects(()=>find('leftUnit','forward'),/gap/);
+    await click('#status');await tap('#drawer [data-act=placeState]');
+    await choose('End',35);
+    assert.match(await ev(`$('#gapFront').textContent`),/Expression unknown/);
+    assert.equal(await ev('s.revision'),2);
+    await choose('ArrowUp',38);
+    assert.equal(await ev(`$('#stateGap').value`),'0');
+    assert.match(await ev(`$('#gapFront').textContent`),/μ ∘ \(η ⊗ 1\(A\)\)/);
+    await screenshot('state-gap');
+    await tap('dialog [type=submit]');await applied(3);
+    assert.deepEqual(await ev('s.doc'),initial);
+    assert.equal((await find('rightUnit','forward')).matches.length,0);
+    const rule=(await find('leftUnit','forward')).matches[0];
+    await call('apply_rule',{revision:3,ruleId:rule.ruleId,direction:rule.direction,match:rule.key});
+    await waitFor('live.proposal');await tap('#review [data-act=accept]');await applied(4);
+    assert.equal(await ev('s.events.at(-1).kind'),'user axiom');
+    const identity=await ev('s.doc');assert.equal(R.compare(initial,identity).status,'unknown');
+    await key('t');await tap('[data-act=findRule][data-id=rightUnit][data-dir=reverse]');
+    await tap('.matchRow');await delay(230);await screenshot('unit-preview');
+    await tap('dialog [type=submit]');await applied(5);
+    const second=await ev('s.doc');
+    assert.equal(R.sound(second).expression,'μ ∘ (1(A) ⊗ η)');
+    assert.equal((await find('leftUnit','forward')).matches.length,0);
+    assert.equal((await find('rightUnit','forward')).matches.length,1);
+    assert.equal(R.compare(initial,second).status,'unknown');
+    const secondSource=second.math.nodes.find(n=>n.generator==='unit');
+    await call('edit_diagram',{revision:5,commands:[{type:'place_state',id:secondSource.id,at:null}]});
+    await waitFor('live.proposal');await tap('#review [data-act=accept]');await applied(6);
+    assert.equal(await ev('Rules.derive(s.doc).status'),'unknown');
+    await key('z',2);await applied(7);assert.deepEqual(await ev('s.doc'),second);
+    assert.deepEqual((await call('get_diagram',{geometry:true})).document,second);
+    assert.deepEqual(b.errors,[]);
+    console.log('PASS Browser chose a state gap, saw wrong order stay unknown, MCP reduced the left unit, browser expanded the right unit and undid a reviewed MCP placement change');
+  }catch(e){
+    console.error(e.message.slice(0,480),e.stack?.split('\n').slice(-4),b.errors,await ev(`({rev:s.revision,drawer,selected,msg:$('#message').textContent,dialog:dialog.open&&dialog.innerText.slice(-280)})`));
+    await screenshot('state-failure');process.exitCode=1;
+  }finally{cli.close();await b.close();await app.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

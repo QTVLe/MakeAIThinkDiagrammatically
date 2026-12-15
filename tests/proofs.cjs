@@ -1,0 +1,82 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {startBrowser,delay,runDir}=require('./browser.cjs');
+const {launch}=require('../server.cjs'),{client}=require('./collaboration.cjs');
+const M=require('../model.js'),R=require('../rules.js'),G=require('../geometry.js');
+const log=(...s)=>console.log('PASS',...s);
+async function run(){
+  fs.mkdirSync(runDir,{recursive:true});
+  const folder=fs.mkdtempSync(path.join(runDir,'proof-'));
+  const app=await launch({port:0,folder});
+  const b=await startBrowser(app.base+'/',1440,900),cli=client(path.basename(folder));
+  const {click,waitFor,screenshot,world,drag,evaluate:ev,key}=b;
+  const example=async id=>{
+    const rev=await ev('s.revision');
+    await click('#document');await click(`[data-act=example][data-id="${id}"]`);
+    await waitFor(`s.revision>${rev} && !live.pending`);await delay(80);
+  };
+  try{
+    await cli.init();await waitFor('live?.ready');
+    const start=await ev('s.doc');
+    const moves=await cli.call('find_rewrites',{ids:['F','G']});
+    const move=moves.rewrites.find(r=>r.rule==='naturality'&&r.boxes.length===2);
+    assert.equal(moves.expression.expression,'β(A′, B′) ∘ (f ⊗ g)');
+    assert.equal(move.expression,'(g ⊗ f) ∘ β(A, B)');
+    const first=await cli.call('animate_transformation',{revision:0,mode:'preview',
+      steps:[{rewrite:move.id,duration:1700,pause:1200,message:'The boxes follow their own strands.'},{rewrite:'slide:up:beta:01',duration:1000,pause:20}]});
+    assert.ok(first.preview);await waitFor('live.proposal');await click('#review [data-act=accept]');
+    await waitFor('live.run && s.revision===0');await screenshot('before-slide');
+    await waitFor('s.revision===1 && Motion.active');await delay(790);await screenshot('during-slide');
+    await key('Escape');await waitFor('!live.run && !Motion.active');await delay(180);
+    assert.equal(app.room.revision,1);
+    assert.equal((await cli.call('get_history')).events[0].kind,'verified');
+    assert.equal((await cli.call('compare_diagrams',{target:start})).status,'equal');
+    const after=await ev('s.doc');
+    assert.equal(R.derive(after).expression,move.expression);
+    assert.equal(after.math.nodes.find(a=>a.id==='beta').sign,1);
+    await screenshot('after-slide');log('MCP inspected a selection, animated naturality, and Escape prevented the next scheduled step');
+    const p=G.points(after,M.wire(after,'wa'))[24];
+    await drag(world(p.x,p.y),world(p.x-48,p.y));await waitFor('s.revision===2');
+    assert.deepEqual(await ev('s.doc.math'),after.math);
+    assert.equal((await cli.call('compare_diagrams',{target:start})).status,'equal');
+    assert.equal((await cli.call('get_history')).events.at(-1).kind,'geometry');
+    log('Free-form bending after a proof preserves the same math and equality witness');
+    await example('inverse');
+    const inv=await cli.call('find_rewrites');
+    assert.equal(inv.rewrites[0].rule,'cancel');
+    await drag(world(0,-94),world(0,94));await waitFor('s.revision===4 && Motion.active');
+    await delay(440);await screenshot('during-cancel');
+    await waitFor('!Motion.active');
+    const id=await ev('s.doc');
+    assert.equal(R.derive(id).expression,'1(A ⊗ B)');assert.equal(id.math.wires.length,2);
+    await screenshot('cancelled');log('Dragging an inverse crossing onto its partner cancels both to an identity');
+    await example('double');
+    assert.equal((await cli.call('find_rewrites')).rewrites.length,0);
+    assert.equal((await cli.call('compare_diagrams',{target:id})).status,'unknown');
+    await assert.rejects(()=>cli.call('apply_rewrite',{id:'cancel:top:beta',revision:5}),/No such checked/);
+    await click('[data-act=moves]');await screenshot('positive-pair');await click('[data-act=closeDrawer]');
+    log('Two positives never cancel, including a forged rule ID and an ambiguous equality query');
+    await example('yb');await click('[data-act=moves]');await delay(210);
+    await screenshot('yang-baxter');
+    await click('[data-act=rewrite]');await waitFor('s.revision===7 && Motion.active');await delay(500);
+    await screenshot('during-yb');await waitFor('!Motion.active');
+    assert.equal((await cli.call('compare_diagrams',{target:M.sample('yb')})).status,'equal');
+    assert.equal(await ev('report.status'),'Well typed');
+    await click('[data-act=closeDrawer]');await delay(80);log('Three-strand Yang–Baxter in the browser');
+    await example('naturality');
+    await drag(world(-210,-185),world(209,-51));
+    await drag(world(-124,-116),world(-124,78));await waitFor('s.revision===9');
+    assert.equal(R.derive(app.room.doc).expression,move.expression);
+    assert.equal(app.room.s.events.at(-1).kind,'verified');await waitFor('!Motion.active');
+    log('A human can also slide both boxes through the crossing in one gesture');
+    const prev=await cli.call('apply_rewrite',{id:'slide:up:beta:01',revision:9,mode:'preview'});
+    assert.equal(prev.kind,'verified');await waitFor('live.proposal');await click('#review [data-act="accept"]');
+    await waitFor('s.revision===10 && !Motion.active');
+    assert.equal(R.derive(app.room.doc).expression,moves.expression.expression);
+    assert.deepEqual(b.errors,[]);log('Reverse naturality by checked MCP preview with human approval');
+  } catch(e){
+    await screenshot('proof-failure');console.error(await ev('({revision:s.revision,run:live.run,report:report.issues,selected,gesture:gesture?.kind,notice:document.querySelector("#message").textContent,focus:document.activeElement.id})'),b.errors);
+    throw e;
+  } finally{cli.close();await b.close();await app.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

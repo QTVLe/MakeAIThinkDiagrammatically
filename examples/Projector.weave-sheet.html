@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Projector calculation · Weave</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px/1.55 'Segoe UI',system-ui,sans-serif;color:#1f2e46;background:#f6f8fd;margin:0;overflow-wrap:anywhere}
+main{max-width:980px;padding:32px clamp(12px,4vw,42px);margin:auto}
+header{margin-bottom:28px}
+header b{font:600 24px Georgia,serif;color:#304fa7}
+h1{font:600 clamp(27px,4vw,38px) Georgia,serif;margin:16px 0}
+p{color:#4b5f7c;margin:10px 0 0}
+.summary,.meta{font-size:14px;color:#566682}
+article{border:1px solid #dce3f0;background:white;padding:clamp(14px,3vw,28px);border-radius:16px;margin:24px 0}
+.meta b{margin-right:8px;display:inline-block;padding:3px 9px;border-radius:7px;background:#eaf0fb;color:#355d9e}
+.meta .axiom{color:#683597;background:#f3ebff}
+.meta .verified{color:#206c4b;background:#e5f6ef}
+.meta .exploratory{color:#924b19;background:#fff1da}
+h2{font-size:22px;line-height:1.35;margin:12px 0 16px}
+.diagrams{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+figure{min-width:0;margin:0;text-align:center;border:1px solid #e1e6ee;border-radius:12px;padding:14px}
+figure h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:#617592;margin:0}
+figure svg{display:block;width:100%;height:clamp(185px,37vh,356px);margin:8px auto}
+figcaption,.formula{font:italic 19px/1.55 'Cambria Math',Georgia,serif}
+figcaption small{font:13px/1.4 'Segoe UI',sans-serif;color:#8b5722}
+aside,.assumption{white-space:pre-wrap;background:#f2f6ff;border-radius:10px;padding:11px 15px;margin:14px 0;font-size:15px}
+aside b{margin-right:6px;color:#345399}
+.assumption{white-space:normal;color:#593781;background:#f6f0ff}
+.assumption .formula{margin-top:5px}
+@media(max-width:510px){main{padding:16px 8px}.diagrams{gap:7px}figure{padding:6px}figcaption{font-size:15px}figure svg{height:240px}}
+@page{size:auto;margin:14mm}
+@media print{
+ body{background:white;font-size:11pt;print-color-adjust:exact}
+ main{padding:0}
+ article{border:none;margin:8mm 0;padding:0;break-inside:avoid}
+ article+article{break-before:page}
+ header{margin-bottom:0}
+ h1{font-size:21pt;margin:5mm 0}
+ figure svg{height:80mm}
+}
+</style></head>
+<body><main><header><b>Weave</b><h1>Projector calculation</h1>
+<div class="summary">User axiom × 3 &nbsp; · &nbsp; Construction × 2</div>
+<p>Each label describes a single recorded step. A user axiom assumes a named equation. Only verified moves have a checked free braided justification.</p></header>
+<article data-step="1">
+      <div class="meta"><b class="construction">Construction</b> Human · Revision 1 · Step 1 / 5</div>
+      <h2>Open diagram</h2>
+
+      <div class="diagrams"><figure><h3>Before</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-230 -309 460 616" width="460" height="616"><title>Naturality · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-230" y="-309" width="460" height="616" fill="white"/><g class="wire ">
+
+        <path d="M-168 -247C-168 -213.33 -124 -179.67 -124 -146" stroke="#3066d9" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M168 -247C168 -213.33 124 -179.67 124 -146" stroke="#e57035" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-124 -86C-124 -57.67 -99 -29.33 -99 -1" stroke="#098d83" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M124 -86C124 -57.67 99 -29.33 99 -1" stroke="#9258ce" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-99 157C-99 186.33 -164 215.67 -164 245" stroke="#9258ce" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M99 157C99 186.33 164 215.67 164 245" stroke="#098d83" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-168 -247)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#3066d9" text-anchor="middle" font-size="24">A</text>
+          <circle r="6" fill="#3066d9"/></g><g transform="translate(168 -247)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#e57035" text-anchor="middle" font-size="24">B</text>
+          <circle r="6" fill="#e57035"/></g><g transform="translate(-164 245)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#9258ce" text-anchor="middle" font-size="24">B′</text>
+          <circle r="6" fill="#9258ce"/></g><g transform="translate(164 245)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#098d83" text-anchor="middle" font-size="24">A′</text>
+          <circle r="6" fill="#098d83"/></g><g transform="translate(-124 -116)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">f</text></g><g transform="translate(124 -116)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">g</text></g><g transform="translate(0 78)" class="piece braid  ">
+
+          <g transform="translate(0 -78)"><path d="M99 -1C99 51.67 -99 104.33 -99 157" stroke="#9258ce" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-99 -1C-99 51.67 99 104.33 99 157" stroke="white" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" fill="none" class="bridge" pathLength="100" stroke-dasharray="0 32 36 32"/><path d="M-99 -1C-99 51.67 99 104.33 99 157" stroke="#098d83" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+          <circle r="25" fill="transparent"/></g></svg>
+      <figcaption>β(A′, B′) ∘ (f ⊗ g)</figcaption></figure><figure><h3>After</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -288 336 576" width="336" height="576"><title>Make your first rule · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-168" y="-288" width="336" height="576" fill="white"/><g class="wire ">
+
+        <path d="M-87 -226C-87 -202 -87 -178 -87 -154" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -226C87 -202 87 -178 87 -154" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 -94C-87 -72.67 -87 -51.33 -87 -30" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 30C-87 51.33 -87 72.67 -87 94" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 154C-87 178 -87 202 -87 226" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -94C87 12.67 87 119.33 87 226" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">q</text></g><g transform="translate(-87 0)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(-87 124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g></svg>
+      <figcaption>(p ⊗ 1(Y)) ∘ (p ⊗ 1(Y)) ∘ (p ⊗ q)</figcaption></figure></div>
+      <p>A drawing or definition changed. No equality is asserted.</p>
+
+
+    </article>
+<article data-step="2">
+      <div class="meta"><b class="construction">Construction</b> Human · Revision 2 · Step 2 / 5</div>
+      <h2>Define user axiom</h2>
+
+      <div class="diagrams"><figure><h3>Before</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -288 336 576" width="336" height="576"><title>Make your first rule · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-168" y="-288" width="336" height="576" fill="white"/><g class="wire ">
+
+        <path d="M-87 -226C-87 -202 -87 -178 -87 -154" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -226C87 -202 87 -178 87 -154" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 -94C-87 -72.67 -87 -51.33 -87 -30" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 30C-87 51.33 -87 72.67 -87 94" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 154C-87 178 -87 202 -87 226" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -94C87 12.67 87 119.33 87 226" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">q</text></g><g transform="translate(-87 0)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(-87 124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g></svg>
+      <figcaption>(p ⊗ 1(Y)) ∘ (p ⊗ 1(Y)) ∘ (p ⊗ q)</figcaption></figure><figure><h3>After</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -288 336 576" width="336" height="576"><title>Make your first rule · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-168" y="-288" width="336" height="576" fill="white"/><g class="wire ">
+
+        <path d="M-87 -226C-87 -202 -87 -178 -87 -154" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -226C87 -202 87 -178 87 -154" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 -94C-87 -72.67 -87 -51.33 -87 -30" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 30C-87 51.33 -87 72.67 -87 94" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 154C-87 178 -87 202 -87 226" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -94C87 12.67 87 119.33 87 226" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">q</text></g><g transform="translate(-87 0)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(-87 124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g></svg>
+      <figcaption>(p ⊗ 1(Y)) ∘ (p ⊗ 1(Y)) ∘ (p ⊗ q)</figcaption></figure></div>
+      <p>A drawing or definition changed. No equality is asserted.</p>
+
+
+    </article>
+<article data-step="3">
+      <div class="meta"><b class="user axiom">User axiom</b> Human · Revision 3 · Step 3 / 5</div>
+      <h2>Projector law · L → R</h2>
+      <aside><b>Presenter</b> The lower pair of p boxes reduces to one by our projector law. Follow q on the orange strand.</aside>
+      <div class="diagrams"><figure><h3>Before</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -288 336 576" width="336" height="576"><title>Make your first rule · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-168" y="-288" width="336" height="576" fill="white"/><g class="wire ">
+
+        <path d="M-87 -226C-87 -202 -87 -178 -87 -154" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -226C87 -202 87 -178 87 -154" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 -94C-87 -72.67 -87 -51.33 -87 -30" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 30C-87 51.33 -87 72.67 -87 94" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 154C-87 178 -87 202 -87 226" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -94C87 12.67 87 119.33 87 226" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">q</text></g><g transform="translate(-87 0)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(-87 124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g></svg>
+      <figcaption>(p ⊗ 1(Y)) ∘ (p ⊗ 1(Y)) ∘ (p ⊗ q)</figcaption></figure><figure><h3>After</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -288 336 576" width="336" height="576"><title>Make your first rule · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-168" y="-288" width="336" height="576" fill="white"/><g class="wire ">
+
+        <path d="M-87 -226C-87 -202 -87 -178 -87 -154" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -226C87 -202 87 -178 87 -154" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -94C87 12.67 87 119.33 87 226" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 -94C-87 -52 -87 -10 -87 32" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 92C-87 136.67 -87 181.33 -87 226" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">q</text></g><g transform="translate(-87 62)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g></svg>
+      <figcaption>(p ⊗ 1(Y)) ∘ (p ⊗ q)</figcaption></figure></div>
+      <p>User axiom “Projector law” · left to right. The ordered boundary was checked. Equality is assumed in Projector workshop.</p>
+      <div class="assumption"><b>Assumed in Projector workshop</b> · Projector law
+        <div class="formula">p ∘ p = p</div></div>
+
+    </article>
+<article data-step="4">
+      <div class="meta"><b class="user axiom">User axiom</b> Human · Revision 4 · Step 4 / 5</div>
+      <h2>Undo · Projector law · L → R</h2>
+
+      <div class="diagrams"><figure><h3>Before</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -288 336 576" width="336" height="576"><title>Make your first rule · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-168" y="-288" width="336" height="576" fill="white"/><g class="wire ">
+
+        <path d="M-87 -226C-87 -202 -87 -178 -87 -154" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -226C87 -202 87 -178 87 -154" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -94C87 12.67 87 119.33 87 226" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 -94C-87 -52 -87 -10 -87 32" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 92C-87 136.67 -87 181.33 -87 226" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">q</text></g><g transform="translate(-87 62)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g></svg>
+      <figcaption>(p ⊗ 1(Y)) ∘ (p ⊗ q)</figcaption></figure><figure><h3>After</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -288 336 576" width="336" height="576"><title>Make your first rule · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-168" y="-288" width="336" height="576" fill="white"/><g class="wire ">
+
+        <path d="M-87 -226C-87 -202 -87 -178 -87 -154" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -226C87 -202 87 -178 87 -154" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 -94C-87 -72.67 -87 -51.33 -87 -30" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 30C-87 51.33 -87 72.67 -87 94" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 154C-87 178 -87 202 -87 226" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -94C87 12.67 87 119.33 87 226" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">q</text></g><g transform="translate(-87 0)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(-87 124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g></svg>
+      <figcaption>(p ⊗ 1(Y)) ∘ (p ⊗ 1(Y)) ∘ (p ⊗ q)</figcaption></figure></div>
+      <p>Undo restores the earlier drawing. The original justification follows. User axiom “Projector law” · left to right. The ordered boundary was checked. Equality is assumed in Projector workshop.</p>
+      <div class="assumption"><b>Assumed in Projector workshop</b> · Projector law
+        <div class="formula">p ∘ p = p</div></div>
+
+    </article>
+<article data-step="5">
+      <div class="meta"><b class="user axiom">User axiom</b> Human · Revision 5 · Step 5 / 5</div>
+      <h2>Redo · Projector law · L → R</h2>
+
+      <div class="diagrams"><figure><h3>Before</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -288 336 576" width="336" height="576"><title>Make your first rule · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-168" y="-288" width="336" height="576" fill="white"/><g class="wire ">
+
+        <path d="M-87 -226C-87 -202 -87 -178 -87 -154" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -226C87 -202 87 -178 87 -154" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 -94C-87 -72.67 -87 -51.33 -87 -30" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 30C-87 51.33 -87 72.67 -87 94" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 154C-87 178 -87 202 -87 226" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -94C87 12.67 87 119.33 87 226" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">q</text></g><g transform="translate(-87 0)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(-87 124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g></svg>
+      <figcaption>(p ⊗ 1(Y)) ∘ (p ⊗ 1(Y)) ∘ (p ⊗ q)</figcaption></figure><figure><h3>After</h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -288 336 576" width="336" height="576"><title>Make your first rule · Well typed</title>
+    <style>.math{font-family:Cambria,Georgia,serif;font-style:italic}.bridge{stroke-linecap:butt}</style>
+    <rect x="-168" y="-288" width="336" height="576" fill="white"/><g class="wire ">
+
+        <path d="M-87 -226C-87 -202 -87 -178 -87 -154" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -226C87 -202 87 -178 87 -154" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M87 -94C87 12.67 87 119.33 87 226" stroke="#d16a30" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 -94C-87 -52 -87 -10 -87 32" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g class="wire ">
+
+        <path d="M-87 92C-87 136.67 -87 181.33 -87 226" stroke="#315ed2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+        </g><g transform="translate(-87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 -226)" class="piece input  ">
+
+          <text class="math" x="0" y="-16" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#315ed2" text-anchor="middle" font-size="24">X</text>
+          <circle r="6" fill="#315ed2"/></g><g transform="translate(87 226)" class="piece output  ">
+
+          <text class="math" x="0" y="35" fill="#d16a30" text-anchor="middle" font-size="24">Y</text>
+          <circle r="6" fill="#d16a30"/></g><g transform="translate(-87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g><g transform="translate(87 -124)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">q</text></g><g transform="translate(-87 62)" class="piece box  ">
+        <rect class="box" x="-45" y="-30" width="90" height="60" fill="white" rx="13" stroke="#354355" stroke-width="1.8"/>
+          <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">p</text></g></svg>
+      <figcaption>(p ⊗ 1(Y)) ∘ (p ⊗ q)</figcaption></figure></div>
+      <p>User axiom “Projector law” · left to right. The ordered boundary was checked. Equality is assumed in Projector workshop.</p>
+      <div class="assumption"><b>Assumed in Projector workshop</b> · Projector law
+        <div class="formula">p ∘ p = p</div></div>
+
+    </article></main></body></html>

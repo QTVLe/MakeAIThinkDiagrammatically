@@ -1,0 +1,753 @@
+{
+  "format": "weave-recording/1",
+  "initial": {
+    "format": "weave/1",
+    "title": "Block naturality",
+    "math": {
+      "objects": [
+        {
+          "id": "A"
+        },
+        {
+          "id": "Y"
+        }
+      ],
+      "generators": [
+        {
+          "id": "mul",
+          "inputs": [
+            "A",
+            "A"
+          ],
+          "outputs": [
+            "A"
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "input1",
+          "kind": "input",
+          "object": "A"
+        },
+        {
+          "id": "input3",
+          "kind": "input",
+          "object": "A"
+        },
+        {
+          "id": "input5",
+          "kind": "input",
+          "object": "Y"
+        },
+        {
+          "id": "output7",
+          "kind": "output",
+          "object": "Y"
+        },
+        {
+          "id": "output9",
+          "kind": "output",
+          "object": "A"
+        },
+        {
+          "id": "box11",
+          "kind": "box",
+          "generator": "mul"
+        },
+        {
+          "id": "cross12",
+          "kind": "braid",
+          "types": [
+            "A",
+            "Y"
+          ],
+          "sign": 1
+        }
+      ],
+      "wires": [
+        {
+          "id": "entry2",
+          "from": [
+            "input1",
+            0
+          ],
+          "to": [
+            "box11",
+            0
+          ]
+        },
+        {
+          "id": "entry4",
+          "from": [
+            "input3",
+            0
+          ],
+          "to": [
+            "box11",
+            1
+          ]
+        },
+        {
+          "id": "link13",
+          "from": [
+            "box11",
+            0
+          ],
+          "to": [
+            "cross12",
+            0
+          ]
+        },
+        {
+          "id": "entry6",
+          "from": [
+            "input5",
+            0
+          ],
+          "to": [
+            "cross12",
+            1
+          ]
+        },
+        {
+          "id": "exit8",
+          "from": [
+            "cross12",
+            0
+          ],
+          "to": [
+            "output7",
+            0
+          ]
+        },
+        {
+          "id": "exit10",
+          "from": [
+            "cross12",
+            1
+          ],
+          "to": [
+            "output9",
+            0
+          ]
+        }
+      ],
+      "inputs": [
+        "input1",
+        "input3",
+        "input5"
+      ],
+      "outputs": [
+        "output7",
+        "output9"
+      ]
+    },
+    "geometry": {
+      "labels": {
+        "A": {
+          "label": "A",
+          "color": "#0a8b7e"
+        },
+        "Y": {
+          "label": "Y",
+          "color": "#d16a30"
+        },
+        "mul": {
+          "label": "μ"
+        }
+      },
+      "nodes": {
+        "input1": {
+          "x": -166,
+          "y": -186.5,
+          "width": 0,
+          "height": 0
+        },
+        "input3": {
+          "x": 0,
+          "y": -186.5,
+          "width": 0,
+          "height": 0
+        },
+        "input5": {
+          "x": 166,
+          "y": -186.5,
+          "width": 0,
+          "height": 0
+        },
+        "output7": {
+          "x": -83,
+          "y": 186.5,
+          "width": 0,
+          "height": 0
+        },
+        "output9": {
+          "x": 83,
+          "y": 186.5,
+          "width": 0,
+          "height": 0
+        },
+        "box11": {
+          "x": -83,
+          "y": -84.5,
+          "width": 90,
+          "height": 60
+        },
+        "cross12": {
+          "x": 0,
+          "y": 62,
+          "width": 166,
+          "height": 105
+        }
+      },
+      "wires": {
+        "entry2": {
+          "bends": []
+        },
+        "entry4": {
+          "bends": []
+        },
+        "link13": {
+          "bends": []
+        },
+        "entry6": {
+          "bends": []
+        },
+        "exit8": {
+          "bends": []
+        },
+        "exit10": {
+          "bends": []
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "revision": 2,
+      "actor": "human",
+      "label": "Slide μ down past Y",
+      "kind": "verified",
+      "action": "edit",
+      "at": 1797293170114,
+      "duration": 1100,
+      "rewrite": "block:down:left:positive:box11:cross12",
+      "reason": "Naturality with one neighboring strand. μ has 2 inputs and 1 output. The entire positive braid moves across μ, changing 1 crossing to 2. The order within each block stays fixed.",
+      "after": {
+        "format": "weave/1",
+        "title": "Block naturality",
+        "math": {
+          "objects": [
+            {
+              "id": "A"
+            },
+            {
+              "id": "Y"
+            }
+          ],
+          "generators": [
+            {
+              "id": "mul",
+              "inputs": [
+                "A",
+                "A"
+              ],
+              "outputs": [
+                "A"
+              ]
+            }
+          ],
+          "nodes": [
+            {
+              "id": "input1",
+              "kind": "input",
+              "object": "A"
+            },
+            {
+              "id": "input3",
+              "kind": "input",
+              "object": "A"
+            },
+            {
+              "id": "input5",
+              "kind": "input",
+              "object": "Y"
+            },
+            {
+              "id": "output7",
+              "kind": "output",
+              "object": "Y"
+            },
+            {
+              "id": "output9",
+              "kind": "output",
+              "object": "A"
+            },
+            {
+              "id": "cross1",
+              "kind": "braid",
+              "types": [
+                "A",
+                "Y"
+              ],
+              "sign": 1
+            },
+            {
+              "id": "cross2",
+              "kind": "braid",
+              "types": [
+                "A",
+                "Y"
+              ],
+              "sign": 1
+            },
+            {
+              "id": "box11",
+              "kind": "box",
+              "generator": "mul"
+            }
+          ],
+          "wires": [
+            {
+              "id": "entry4",
+              "from": [
+                "input3",
+                0
+              ],
+              "to": [
+                "cross1",
+                0
+              ]
+            },
+            {
+              "id": "entry6",
+              "from": [
+                "input5",
+                0
+              ],
+              "to": [
+                "cross1",
+                1
+              ]
+            },
+            {
+              "id": "entry2",
+              "from": [
+                "input1",
+                0
+              ],
+              "to": [
+                "cross2",
+                0
+              ]
+            },
+            {
+              "id": "link3",
+              "from": [
+                "cross1",
+                0
+              ],
+              "to": [
+                "cross2",
+                1
+              ]
+            },
+            {
+              "id": "link4",
+              "from": [
+                "cross2",
+                1
+              ],
+              "to": [
+                "box11",
+                0
+              ]
+            },
+            {
+              "id": "link5",
+              "from": [
+                "cross1",
+                1
+              ],
+              "to": [
+                "box11",
+                1
+              ]
+            },
+            {
+              "id": "exit8",
+              "from": [
+                "cross2",
+                0
+              ],
+              "to": [
+                "output7",
+                0
+              ]
+            },
+            {
+              "id": "exit10",
+              "from": [
+                "box11",
+                0
+              ],
+              "to": [
+                "output9",
+                0
+              ]
+            }
+          ],
+          "inputs": [
+            "input1",
+            "input3",
+            "input5"
+          ],
+          "outputs": [
+            "output7",
+            "output9"
+          ]
+        },
+        "geometry": {
+          "labels": {
+            "A": {
+              "label": "A",
+              "color": "#0a8b7e"
+            },
+            "Y": {
+              "label": "Y",
+              "color": "#d16a30"
+            },
+            "mul": {
+              "label": "μ"
+            }
+          },
+          "nodes": {
+            "input1": {
+              "x": -166,
+              "y": -186.5,
+              "width": 0,
+              "height": 0
+            },
+            "input3": {
+              "x": 0,
+              "y": -186.5,
+              "width": 0,
+              "height": 0
+            },
+            "input5": {
+              "x": 166,
+              "y": -186.5,
+              "width": 0,
+              "height": 0
+            },
+            "output7": {
+              "x": -83,
+              "y": 251.5,
+              "width": 0,
+              "height": 0
+            },
+            "output9": {
+              "x": 83,
+              "y": 251.5,
+              "width": 0,
+              "height": 0
+            },
+            "cross1": {
+              "x": 41.5,
+              "y": -102,
+              "width": 166,
+              "height": 105
+            },
+            "cross2": {
+              "x": -124.5,
+              "y": 55,
+              "width": 166,
+              "height": 105
+            },
+            "box11": {
+              "x": 41.5,
+              "y": 189.5,
+              "width": 90,
+              "height": 60
+            }
+          },
+          "wires": {
+            "entry4": {
+              "bends": []
+            },
+            "entry6": {
+              "bends": []
+            },
+            "entry2": {
+              "bends": []
+            },
+            "link3": {
+              "bends": []
+            },
+            "link4": {
+              "bends": []
+            },
+            "link5": {
+              "bends": []
+            },
+            "exit8": {
+              "bends": []
+            },
+            "exit10": {
+              "bends": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "revision": 3,
+      "actor": "ai",
+      "label": "Slide μ up past Y",
+      "kind": "verified",
+      "action": "edit",
+      "at": 1797293172863,
+      "duration": 1350,
+      "rewrite": "block:up:left:positive:box11:cross1:cross2",
+      "reason": "Naturality with one neighboring strand. μ has 2 inputs and 1 output. The entire positive braid moves across μ, changing 2 crossings to 1. The order within each block stays fixed.",
+      "animation": {
+        "duration": 1350,
+        "pause": 0,
+        "ids": [
+          "box11",
+          "cross1",
+          "cross2"
+        ],
+        "cursor": {
+          "x": 98.5,
+          "y": 179.5
+        },
+        "message": "Naturality with one neighboring strand. μ has 2 inputs and 1 output. The entire positive braid moves across μ, changing 2 crossings to 1. The order within each block stays fixed."
+      },
+      "after": {
+        "format": "weave/1",
+        "title": "Block naturality",
+        "math": {
+          "objects": [
+            {
+              "id": "A"
+            },
+            {
+              "id": "Y"
+            }
+          ],
+          "generators": [
+            {
+              "id": "mul",
+              "inputs": [
+                "A",
+                "A"
+              ],
+              "outputs": [
+                "A"
+              ]
+            }
+          ],
+          "nodes": [
+            {
+              "id": "input1",
+              "kind": "input",
+              "object": "A"
+            },
+            {
+              "id": "input3",
+              "kind": "input",
+              "object": "A"
+            },
+            {
+              "id": "input5",
+              "kind": "input",
+              "object": "Y"
+            },
+            {
+              "id": "output7",
+              "kind": "output",
+              "object": "Y"
+            },
+            {
+              "id": "output9",
+              "kind": "output",
+              "object": "A"
+            },
+            {
+              "id": "box11",
+              "kind": "box",
+              "generator": "mul"
+            },
+            {
+              "id": "cross3",
+              "kind": "braid",
+              "types": [
+                "A",
+                "Y"
+              ],
+              "sign": 1
+            }
+          ],
+          "wires": [
+            {
+              "id": "entry2",
+              "from": [
+                "input1",
+                0
+              ],
+              "to": [
+                "box11",
+                0
+              ]
+            },
+            {
+              "id": "entry4",
+              "from": [
+                "input3",
+                0
+              ],
+              "to": [
+                "box11",
+                1
+              ]
+            },
+            {
+              "id": "link6",
+              "from": [
+                "box11",
+                0
+              ],
+              "to": [
+                "cross3",
+                0
+              ]
+            },
+            {
+              "id": "entry6",
+              "from": [
+                "input5",
+                0
+              ],
+              "to": [
+                "cross3",
+                1
+              ]
+            },
+            {
+              "id": "exit8",
+              "from": [
+                "cross3",
+                0
+              ],
+              "to": [
+                "output7",
+                0
+              ]
+            },
+            {
+              "id": "exit10",
+              "from": [
+                "cross3",
+                1
+              ],
+              "to": [
+                "output9",
+                0
+              ]
+            }
+          ],
+          "inputs": [
+            "input1",
+            "input3",
+            "input5"
+          ],
+          "outputs": [
+            "output7",
+            "output9"
+          ]
+        },
+        "geometry": {
+          "labels": {
+            "A": {
+              "label": "A",
+              "color": "#0a8b7e"
+            },
+            "Y": {
+              "label": "Y",
+              "color": "#d16a30"
+            },
+            "mul": {
+              "label": "μ"
+            }
+          },
+          "nodes": {
+            "input1": {
+              "x": -166,
+              "y": -186.5,
+              "width": 0,
+              "height": 0
+            },
+            "input3": {
+              "x": 0,
+              "y": -186.5,
+              "width": 0,
+              "height": 0
+            },
+            "input5": {
+              "x": 166,
+              "y": -186.5,
+              "width": 0,
+              "height": 0
+            },
+            "output7": {
+              "x": -83,
+              "y": 251.5,
+              "width": 0,
+              "height": 0
+            },
+            "output9": {
+              "x": 83,
+              "y": 251.5,
+              "width": 0,
+              "height": 0
+            },
+            "box11": {
+              "x": -124.5,
+              "y": -34.75,
+              "width": 90,
+              "height": 60
+            },
+            "cross3": {
+              "x": -41.5,
+              "y": 99.75,
+              "width": 166,
+              "height": 105
+            }
+          },
+          "wires": {
+            "entry2": {
+              "bends": []
+            },
+            "entry4": {
+              "bends": []
+            },
+            "link6": {
+              "bends": []
+            },
+            "entry6": {
+              "bends": []
+            },
+            "exit8": {
+              "bends": []
+            },
+            "exit10": {
+              "bends": []
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "enum": [
+        "weave-advice/1"
+      ]
+    },
+    "roomId": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "selection": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rewrite": {
+      "type": "string",
+      "description": "Exact ID of the single checked rewrite, or an empty string when no unique move is advisable."
+    },
+    "note": {
+      "type": "string",
+      "description": "One short explanation in plain text. Do not claim a move was applied."
+    }
+  },
+  "required": [
+    "format",
+    "roomId",
+    "revision",
+    "selection",
+    "rewrite",
+    "note"
+  ],
+  "additionalProperties": false
+}
