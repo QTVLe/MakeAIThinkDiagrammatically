@@ -25,6 +25,7 @@ const commands={
   move:object({id:str,...coord},['id','x','y']),
   pull:object({id:str,t:{type:'number',exclusiveMinimum:0,exclusiveMaximum:1,description:'Material position from 0 at source to 1 at target.'},dx:num,dy:num,radius:{type:'number',minimum:.05,maximum:1}},['id','t','dx','dy']),
   reshape:object({id:str,bends:{...array(array(num)),description:'Empty for a smooth reset, or 47 [dx,dy] material offsets at i/48.'}},['id','bends']),
+  position_state:object({id:str,wire:str,side:{enum:['left','right']},order:{...array(str),description:'Provide either wire and side to place a zero-input box beside a live strand, or a complete initial row including that box.'}},['id']),
   order_sources:object({order:{...array(str),description:'All input boundary IDs in order, interleaved with every zero-input box without a pivot. Explicit initial tensor row for multiple states or scalars.'}},['order']),
   place_state:object({id:str,at:{type:['integer','null'],minimum:0,description:'Number of ordered inputs to the left of a zero-input state on the initial frontier. Null clears placement.'}},['id','at']),
   bend_wire:object({wire:str,mode:{enum:['cup','cap','snake']},side:{enum:['left','right']},span:{type:'number',minimum:60,maximum:240}},['wire','mode','side']),

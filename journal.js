@@ -8,6 +8,7 @@ var Journal = ((M,G)=>{
   const historyReason=(reason,action)=>reason&&action==='undo'?'Undo restores the earlier drawing. The original justification follows. '+reason:reason;
   const start=doc=>({doc:M.finish(M.validate(doc)),revision:0,past:[],future:[],events:[]});
   const summary=c=>({
+    position_state:c.order?'Place state in initial row':'Place state '+c.side+' of strand',
     order_sources:'Set initial tensor order',place_state:c.at===null?'Clear state position':'Place state in gap '+(c.at+1),
     define_rule:c.replace?'Edit user axiom':'Define user axiom',remove_rule:'Remove user axiom',rename_theory:'Name theory',merge_theory:'Import theory',edit_generator:'Edit generator',delete_symbol:'Delete symbol',
     set_structures:'Choose structures',define_map:'Define structural maps',dagger:'Take dagger',decorate:c.kind==='twist'?'Insert twist':'Insert pivotal map',

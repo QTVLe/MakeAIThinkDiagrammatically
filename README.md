@@ -11,7 +11,8 @@ Weave is a local mathematical canvas. Draw a process, reshape a strand, try a mo
 3. Try dragging a box, pulling a wire or using **Undo**. Open the drawing title menu for Yang–Baxter, inverse crossings, two positive crossings and more examples.
 4. Choose **New drawing**. An object gives an identity strand. A box comes with a short strand at each port. Drag an end to a matching tip or to a compatible box port. Weave asks before changing any signature. Removing a port in a definition trims the corresponding strands on every occurrence of that generator in this drawing.
 5. Select the **pen** or press **D**. Draw a strand, reverse direction for an evaluation or coevaluation, or outline a box. Return to the arrow with **V**. A finger pans by default. Use two fingers to zoom.
-6. Use **Save** to keep a drawing as JSON. **Share** in a portable editor can produce a single editable HTML copy. Export a recording separately to preserve history. Open only trusted HTML. Use JSON for exchanging data with unfamiliar collaborators.
+6. If a status warning mentions a missing strand, open **Diagram check → Preview repair**. Choose which side of a live strand introduces the state, or place it in the initial row. Check the expression before committing. The curves stay in place.
+7. Use **Save** to keep a drawing as JSON. **Share** in a portable editor can produce a single editable HTML copy. Export a recording separately to preserve history. Open only trusted HTML. Use JSON for exchanging data with unfamiliar collaborators.
 
 ### Tablet and pen
 

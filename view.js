@@ -71,6 +71,7 @@ var View=((M,G)=>{
         const curve='M'+(-span)+' '+edge+' C'+(-span)+' '+top+' '+span+' '+top+' '+span+' '+edge;
         const t=M.label(d,n.generator);
         body='<title>'+escape(t)+' · '+(map.bend?'structural turn':'ordinary generator')+'</title>'+
+          (marked.has(k)?stroke(curve,'#b89aff',21,'opacity=".55"'):'')+
           stroke(curve,col,18,'class="turnHalo" opacity="'+(isSelected?'.25':'0')+'"')+
           stroke(curve,col,5.5,'class="turnStroke"')+stroke(curve,'transparent',19)+
           (map.bend?'':'<text class="math turnLabel" x="0" y="'+(side*9+5)+'" font-size="18" fill="#354355" text-anchor="middle">'+escape(t)+'</text>');
@@ -87,7 +88,7 @@ var View=((M,G)=>{
           <circle r="25" fill="transparent"/><g class="sign" transform="translate(${w/2+30},0)"><rect x="-21" y="-14" width="42" height="28" rx="14" fill="white" stroke="#d9dfeb"/><text x="0" y="6" text-anchor="middle" font-family="Cambria Math, Georgia, serif" font-style="italic" font-size="20" fill="#42506a">β${n.sign===1?'':'<tspan dy="-8" font-size="12" font-style="normal">−1</tspan>'}</text></g>`;
       }
       nodes.push(`<g transform="translate(${b.x} ${b.y})" data-key="${k}" class="piece ${n.kind} ${isSelected?'selected':''} ${marked.has(k)?'marked':''}">
-        ${!M.boundary(n)&&marked.has(k)?`<rect x="${-w/2-12}" y="${-h/2-12}" width="${w+24}" height="${h+24}" fill="#efeaff" fill-opacity=".48" stroke="#9061dd" stroke-width="2" rx="18"/>`:''}${body}</g>`);
+        ${!M.boundary(n)&&!Duals.curve(d,n)&&marked.has(k)?`<rect x="${-w/2-12}" y="${-h/2-12}" width="${w+24}" height="${h+24}" fill="#efeaff" fill-opacity=".48" stroke="#9061dd" stroke-width="2" rx="18"/>`:''}${body}</g>`);
       for(const a of M.ports(d,n)){
         const p=G.port(d,a.side,a.p),key=M.portKey(a.side,a.p),free=open.has(key),c=M.color(d,a.type);
         const hide=!free && (M.boundary(n)||n.kind==='braid'||Duals.curve(d,n)) && !isSelected;

@@ -120,6 +120,7 @@ Commands in one list are applied atomically. IDs must be unique across the docum
 | flip, types | Both take a braid id. Flip changes sign. Types sets two input object IDs in types. |
 | order | inputs and outputs, each a permutation of its boundary occurrence IDs |
 | place_state | id of one zero-input state, at equal to the number of input strands on its left. Use null to clear. |
+| position_state | id of a state or scalar and either a live wire ID in wire plus side (left or right), or the full initial order in order including this occurrence. Replaces missing wire references. This is a construction. Verify the result in preview before accepting. |
 | order_sources | order containing every boundary input in its existing order, interleaved with all unanchored state and scalar occurrence IDs. |
 | bend_wire | wire ID, mode cup, cap or snake, side left or right and optional span. Creates explicit duality data. |
 | set_structures | structure with format weave-structures/1, Boolean dagger, pivotal, unitaryTwist, and twist none, balanced or ribbon. Always requires separate review. |

@@ -3,7 +3,7 @@
 // Save. The only live operation is a single revision-checked command.
 const theoremUI={tab:'rules',draft:null,browser:null,focus:[],error:'',expected:null};
 function theoryThumb(d,keys=[],size=''){
-  const b=G.bounds(d)||{left:-50,top:-30,width:100,height:60},p=7;
+  const b=G.bounds(d)||{left:-50,top:-30,width:100,height:60},p=16;
   const svg=V.draw(d,[],G.inspect(d),keys).replace(/\sdata-[\w-]+="[^"]*"/g,'').replace(/ filter="url\(#shadow\)"/g,'');
   return `<svg class="diagramThumb ${size}" viewBox="${b.left-p} ${b.top-p} ${b.width+p*2} ${b.height+p*2}" aria-hidden="true">${svg}</svg>`;
 }

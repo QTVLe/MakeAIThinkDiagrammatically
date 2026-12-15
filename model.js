@@ -183,6 +183,8 @@ var Model = (() => {
     const orphans=d.math.nodes.filter(n=>boundary(n)&&!touched.has(n.id)&&(d.geometry.nodes[n.id].tip||wasLinked.has(n.id)));
     if(orphans.length)cs.push({type:'remove',ids:orphans.map(n=>n.id)});
     const ids=new Set([...d.math.nodes,...d.math.wires,...d.math.objects,...d.math.generators].map(x=>x.id));
+    // A snapped-off reference must not bind accidentally to a new short end.
+    for(const n of d.math.nodes)if(n.pivot)ids.add(n.pivot[0]);
     function fresh(base){
       let k=base,i=1;while(ids.has(k))k=base+'_'+i++;
       ids.add(k);return k;
@@ -313,6 +315,25 @@ var Model = (() => {
         if(!same(m.inputs,c.inputs))clearPositions(m);
         m.inputs=c.inputs;m.outputs=c.outputs;break;
       case 'order_sources':setRow(d,c.order);break;
+      case 'position_state': {
+        ensure(n?.kind==='box'&&!signature(d,n).inputs.length,'Select a state or scalar.');
+        if(Object.hasOwn(c,'order')){
+          ensure(!Object.hasOwn(c,'wire')&&!Object.hasOwn(c,'side'),'Choose the initial row or a live strand.');
+          delete n.pivot;
+          setRow(d,c.order);
+        }else{
+          const w=wire(d,c.wire);
+          ensure(w&&w.from[0]!==c.id&&['left','right'].includes(c.side),'Choose another live strand and a side.');
+          const wasInRow=m.initialRow?.includes(c.id);
+          delete n.sourceAt;
+          n.pivot=[w.id,c.side==='left'?0:1];
+          if(wasInRow){
+            if(sources(d).length)setRow(d,m.initialRow.filter(k=>k!==c.id));
+            else clearPositions(m);
+          }
+        }
+        break;
+      }
       case 'place_state': {
         ensure(!m.initialRow,'Use the full initial row to position multiple states.');
         ensure(n?.kind==='box'&&!signature(d,n).inputs.length&&signature(d,n).outputs.length,'Choose a state with no inputs and at least one output.');

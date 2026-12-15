@@ -55,6 +55,24 @@ test('left and right units are separate literal assumptions and survive replay i
   const tampered=M.clone(recording);state(tampered.steps[0].after).sourceAt=1;
   assert.equal(Recording.unpack(tampered)[0].kind,'exploratory');
 });
+test('move a scalar from an ordered row to a live strand and back, leaving every other source in order',()=>{
+  const n=state(unit),input=unit.math.inputs[0],w=unit.math.wires.find(w=>w.from[0]===input);
+  const order=[n.id,input,'scalar'];
+  const d=R.apply(unit,[
+    {type:'generator',id:'s',label:'s',inputs:[],outputs:[]},
+    {type:'add',id:'scalar',kind:'box',generator:'s',x:420,y:230},
+    {type:'order_sources',order}
+  ]);
+  const v=require('../verification');
+  assert.equal(v.inspect(d).valid,true);
+  const c={type:'position_state',id:'scalar',wire:w.id,side:'right'};
+  const inner=R.apply(d,c);
+  assert.equal(v.inspect(inner).valid,true);
+  assert.equal(state(inner).sourceAt,0);
+  assert.deepEqual(M.sourceRow(inner),[n.id,input]);
+  assert.deepEqual(R.apply(inner,{type:'position_state',id:'scalar',order}),d);
+  assert.throws(()=>R.apply(inner,{type:'position_state',id:'scalar',order:[input,'scalar']}),/initial row/);
+});
 test('a state in a local unit law uses the matching top input even with a neighbor',()=>{
   const drawing=T.drawSide(unit,T.identity(['A','A']),'Two strands',280);
   drawing.theory=unit.theory;

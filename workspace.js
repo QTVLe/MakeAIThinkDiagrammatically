@@ -134,6 +134,7 @@ function updateContext(){
         if(snake)html+='<button type="button" data-act="rewrite" data-rule="'+esc(snake.id)+'">Straighten</button>';
       }
       if(!n.pivot&&needsInitialRow(d)&&!def.inputs.length)html+=btn('initialRow','layout','Initial row');
+      if(n.pivot)html+=btn('positionSource','layout',M.wire(d,n.pivot[0])?'Position':'Repair position','Choose a live strand or initial row');
       if(!n.pivot&&loneState(d)===n)html+=btn('placeState','layout',n.sourceAt===undefined?'Choose gap':'Gap '+(n.sourceAt+1),'Set the position of this state among the inputs');
     }
     else if(n)html=`<span class="tag">${esc(M.label(d,n.object))}</span>`+btn('bend','wire','Bend');

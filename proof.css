@@ -1,4 +1,8 @@
 /* Keep the board quiet. Details live in the existing drawer and dialog. */
+#statePreview .diagramThumb{display:block;width:100%;height:clamp(115px,23vh,208px);margin-top:12px}
+#statePreview .formula{max-height:7em;overflow:auto}
+#statePosition{max-width:100%;text-overflow:ellipsis}
+#dialog:has(#statePosition) form{min-width:0}
 #status[data-proof=conditional]{color:#7142a0}
 #status[data-proof=conditional]>svg{background:#f2e9ff}
 #status[data-proof=draft]:not(.warn){color:#556784}
