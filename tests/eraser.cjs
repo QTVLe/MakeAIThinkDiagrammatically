@@ -57,6 +57,25 @@ const G=require('../geometry'),M=require('../model'),T=require('../theory'),D=re
     await click(tool);await click(world(p.x,p.y+p.height*.3775));
     assert.equal((await read()).math.nodes.length,0);await key('z',2);assert.deepEqual(await read(),d);
     await key('v');
+    for(const mode of ['cup','cap']){
+      const shape=D.plan(line,{mode,side:'right',wire:line.math.wires[0].id}).after;
+      const generator=M.node(shape,'turn1').generator,blank=T.blankLike(shape);
+      const loose=M.finish(M.apply(blank,{type:'add',kind:'box',id:'turn',generator,x:0,y:0,width:56,height:24,apex:true}),blank);
+      const original=await load(loose);
+      await click(tool);
+      for(const w of original.math.wires){
+        const ps=G.points(original,w);
+        for(const q of [ps[24],w.from[0]==='turn'?ps.at(-1):ps[0]]){
+          const mark=await revision();
+          await click(world(q.x,q.y));
+          assert.equal(await revision(),mark+1);
+          assert.equal((await read()).math.nodes.length,0);
+          await key('z',2);assert.deepEqual(await read(),original);
+        }
+      }
+      await key('v');
+    }
+    console.log('PASS Either loose arm or tip erases the whole cup or cap with exact Undo.');
     for(const width of [320,390,768,1024]){
       await b.resize(width,940);await delay(185);
       const fits=await ev(`(()=>{const bar=$('#tools').getBoundingClientRect(),palette=$('#showPalette').getBoundingClientRect();

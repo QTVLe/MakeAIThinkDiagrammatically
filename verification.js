@@ -83,15 +83,15 @@ var Verification=((K)=>{
     const inputs=boundary('input'),outputs=boundary('output');
     if(Object.hasOwn(m,'initialRow')){
       const remaining=new Map(sources.map(v=>[v.n.id,v]));
-      let k=0,input=0;
+      let input=0;
       insist(Array.isArray(m.initialRow)&&remaining.size>0&&m.initialRow.length===inputs.length+remaining.size,'Wrong initial row length.');
       for(const id of m.initialRow){
         const v=remaining.get(id);
         if(v){
           insist(!Object.hasOwn(v.n,'sourceAt'),'Conflicting source placements.');
-          remaining.delete(id);placements.push({v,at:k});k+=v.outs.length;
+          remaining.delete(id);placements.push({v,at:input});
         }else{
-          insist(input<inputs.length&&id===m.inputs[input++],'Unknown, repeated or reordered input on the initial row.');k++;
+          insist(input<inputs.length&&id===m.inputs[input++],'Unknown, repeated or reordered input on the initial row.');
         }
       }
       insist(!remaining.size&&input===inputs.length,'Incomplete initial row.');
@@ -126,25 +126,14 @@ var Verification=((K)=>{
     // available order. It may be used to expose a proposed contiguous cut.
     function sequence(groups=[]){
       const front=[...initial],steps=[],order=[],cuts=[],unused=new Set(operations.map(v=>v.n.id));
-      let sourceIndex=0;
-      // An initial tensor row fixes the relative positions of sources.
-      // During factorization we can emit an independent source on the
-      // right first. Subtract widths on its left which have not yet been
-      // inserted. This only proposes a cut. The kernel must still match
-      // both embedded terms to the original ordered graphs by interchange.
-      let scheduled=placements;
-      if(groups.length&&placements.length>1){
-        const rank=id=>{
-          const index=groups.findIndex(g=>g.has(id));
-          return index===-1?groups.length:index;
-        };
-        scheduled=placements.map(({v,at},i)=>{
-          const group=rank(v.n.id);
-          for(let j=0;j<i;j++)if(rank(placements[j].v.n.id)>group)at-=placements[j].v.outs.length;
-          return {v,at,group};
-        }).sort((a,b)=>a.group-b.group);
-      }
-      function take(v,k){
+      let sourcesLeft=placements;
+      function take(v,k,deferred=[]){
+        // A cup in a local snake can follow an independent prefix. Carry
+        // its gap along the cut, never through the interior of a process.
+        for(const gap of deferred){
+          if(k+v.ins.length<=gap.at)gap.at+=v.outs.length-v.ins.length;
+          else insist(k>=gap.at,'The input cut straddles a deferred source.');
+        }
         const n=v.n;
         insist(unused.delete(n.id),'Repeated occurrence.');
         steps.push(n.kind==='box'?{at:k,generator:n.generator}:{at:k,sign:n.sign});
@@ -155,16 +144,22 @@ var Verification=((K)=>{
       for(const ids of [...groups,unused]){
         const pending=new Set(ids);
         cuts.push({front:[...front],index:steps.length});
+        // Gaps count live wires. Sources in the same gap retain their
+        // declared order. The kernel rechecks both contexts by interchange.
+        const deferred=[];
+        let inserted=0;
+        for(const {v,at} of sourcesLeft){
+          const k=at+inserted;
+          if(pending.delete(v.n.id)){
+            take(v,k);inserted+=v.outs.length;
+          }else deferred.push({v,at:k});
+        }
+        sourcesLeft=deferred;
         while(pending.size){
-          if(sourceIndex<scheduled.length){
-            const {v,at}=scheduled[sourceIndex++];
-            insist(pending.delete(v.n.id),'The declared initial row must precede this context.');
-            take(v,at);continue;
-          }
           const waiting=anchors.find(v=>pending.has(v.n.id)&&front.includes(v.n.pivot[0]));
           if(waiting){
             const [key,side]=waiting.n.pivot;
-            pending.delete(waiting.n.id);take(waiting,front.indexOf(key)+side);continue;
+            pending.delete(waiting.n.id);take(waiting,front.indexOf(key)+side,deferred);continue;
           }
           let found=false;
           for(let k=0;k<front.length;k++){
@@ -173,7 +168,7 @@ var Verification=((K)=>{
             if(!pending.has(id))continue;
             const v=nodes.get(id);
             if(!v.incoming.every((w,i)=>w===front[k+i]))continue;
-            take(v,k);pending.delete(id);found=true;break;
+            take(v,k,deferred);pending.delete(id);found=true;break;
           }
           insist(found,'No ordered cut. Check for a cycle, skipped strand or unmarked crossing.');
         }

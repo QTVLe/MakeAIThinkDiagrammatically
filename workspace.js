@@ -108,7 +108,6 @@ function paint(d=doc(),quick=false) {
   if(!quick)report=G.inspect(d);
   $('#drawing').innerHTML=V.draw(d,selected,quick?{...report,hits:[]}:report,playing?[]:[...agent.ids,...(drawer==='theory'?theoremUI.focus:[]),...(lessonStage()?.focus||[])],view.z);
   if(!quick)updateStatus(d);else ProofUI.moving(d);
-  setVisible('#empty',d.math.nodes.length===0 && !placing&&tool!=='ink');
 }
 function updateStatus(d) {
   const ok=!report.issues.length,m=d.math,ts=list=>types(d,list.map(k=>M.node(d,k).object));
@@ -500,7 +499,6 @@ function setTool(name) {
   $('#paletteHint').textContent=tool==='erase'?'Tap a piece or sweep over several. Lift to erase. Undo restores the whole stroke.':tool==='ink'?'Draw a strand, join compatible ends with a U, or outline a box. Pinch to zoom.':
     'Drag a strand to a port or another end. Pull over to cross. Set automatic turns and crossings in Canvas preferences.';
   $('#tools [data-act=ink]').setAttribute('aria-pressed',String(tool==='ink'));
-  setVisible('#empty',doc().math.nodes.length===0&&tool!=='ink');
   for(const a of ['select','pan','ink','erase'])$(`[data-act=${a}]`).classList.toggle('active',a===tool);
   viewport();updateContext();
 }
@@ -583,7 +581,9 @@ const Lab=(()=>{
     const A=d.geometry.nodes[g.key];
     if(!A)return false;
     const matches=g.rules.filter(r=>{
-      if(r.rule!=='naturality'||!r.boxes.some(b=>b.id===g.key))return false;
+      if(r.rule==='block-naturality'){
+        if(r.box!==g.key)return false;
+      }else if(r.rule!=='naturality'||!r.boxes.some(b=>b.id===g.key))return false;
       const B=d.geometry.nodes[r.braid],travel=(r.direction==='down'?1:-1)*dy;
       const towards=(B.x-A.x)*dx>0;
       const angle=Math.abs(B.x-A.x)/Math.max(Math.abs(B.y-A.y),40);
@@ -604,7 +604,7 @@ const Lab=(()=>{
         const travel=dir*(dest.y-A.y);
         if(!(travel>0))return false;
         const cross=dir*(start-A.y)/Math.max(1,travel+dir*(start-end));
-        const threshold=G.clamp(cross+(r.boxes.length===2?.14:.035),.3,.79);
+        const threshold=G.clamp(cross+(r.boxes?.length===2?.14:.035),.3,.79);
         const distance=Math.max(28,Math.min(travel,dir*(start-A.y)/(threshold+.08)));
         g.path={id:r.id,doc,render,threshold,distance};
       }catch{return false;}
@@ -855,7 +855,7 @@ const actions={
   editSelected:()=>symbolDialog(M.node(doc(),selected[0]).generator),braidTypes,
   boundary:b=>{dialog.close();arm({place:b.dataset.side,id:b.dataset.id});},
   color:b=>$('#color').value=b.dataset.color,
-  new:()=>{dialog.close();loadDocument(Theory.blankLike(doc()));},
+  new:()=>{dialog.close();loadDocument(Theory.blankLike(doc()));if(!narrow())togglePalette(true);},
   example:b=>{dialog.close();resetTheory();loadDocument(b.dataset.id==='block'?Examples.block():M.sample(b.dataset.id));},
   open:()=>{dialog.close();$('#file').click();},
   rename:()=>modal('Rename diagram',labelField(doc().title,'Title'),fd=>edit({type:'title',title:fd.get('name').trim()})),

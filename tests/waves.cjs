@@ -49,6 +49,16 @@ function check(){
     assert.equal(V.read(next).term.steps.length,n%2);
   }
   const d=M.sample('empty');
+  for(const sx of [1,-1])for(const sy of [1,-1]){
+    const stroke=[[0,0],[22,-75],[88,-94],[177,-65],[171,-6],[130,12],[72,-3],[58,-50]]
+      .map(([x,y])=>({x:x*sx,y:y*sy}));
+    assert.throws(()=>R.apply(d,command(stroke)),/farther apart/);
+    const sketch=R.apply(d,{...command(stroke),sketch:true});
+    assert.equal(D.level(sketch,M.node(sketch,'end2').object).power,-2*sx*sy);
+    assert.equal(G.inspect(sketch).status,'Exploratory');
+    assert.equal(R.sound(sketch).status,'unknown');
+    assert.deepEqual(R.find(sketch),[]);
+  }
   assert.throws(()=>R.apply(d,command([{x:0,y:0},{x:0,y:40},{x:0,y:100}])),/turn/);
   assert.throws(()=>R.apply(d,command([{x:1,y:2},{x:0,y:Infinity},{x:2,y:2}])),/finite/);
   assert.throws(()=>R.apply(d,{...command(curve(2)),end:'missing'}),/loose/);
@@ -67,7 +77,7 @@ async function run(){
     if(await ev('tool!=="ink"'))await click('[data-act=ink]');
     await waitFor('tool==="ink"');await click('[data-act=inkColor][data-id=A]');
   };
-  async function draw(ps,hint){
+  async function draw(ps,hint,issues=[]){
     const origin=await world(0,0),z=await ev('view.z');
     const points=ps.map(p=>({x:origin.x+p.x*z,y:origin.y+p.y*z}));
     const rev=await ev('s.revision');
@@ -79,7 +89,7 @@ async function run(){
     }
     assert.equal(await ev('s.revision'),rev);
     await pen('mouseReleased',points.at(-1),0);await waitFor('s.revision==='+String(rev+1));
-    await delay(100);assert.deepEqual(G.inspect(await read()).issues,[]);
+    await delay(100);assert.deepEqual(G.inspect(await read()).issues.map(i=>i.code),issues);
   }
   try{
     await fresh();const empty=await read();
@@ -113,6 +123,36 @@ async function run(){
     assert.ok(M.wire(folded,straight.math.wires[0].id));
     assert.equal(snakes(folded).length,1);await screenshot('wave-anchored');
     await key('z',2);assert.deepEqual(await read(),straight);
+    const top=straight.geometry.nodes[straight.math.inputs[0]];
+    const point=([x,y])=>({x:top.x+x,y:top.y+y});
+    const spiral=[[0,0],[7,-33],[11,-71],[42,-90],[90,-91],[142,-88],[180,-82],
+      [180,-4],[153,10],[121,11],[80,-4],[65,-23],[68,-50]].map(point);
+    await draw(spiral,'2 turns · Aᴸᴸ',['boundary']);
+    const sketch=await read();
+    assert.equal(await ev('s.events.at(-1).kind'),'exploratory');
+    assert.equal(await ev('$("#status").classList.contains("warn")'),true);
+    assert.equal(await ev('$("#status").textContent'),'Exploratory');
+    assert.match(await ev('$("#message").textContent'),/inner end/);
+    assert.equal(D.level(sketch,M.node(sketch,sketch.math.inputs[0]).object).power,-2);
+    assert.deepEqual(R.find(sketch),[]);
+    await screenshot('spiral-sketch');
+    for(const x of [50,119]){
+      await draw([spiral.at(-1),point([x,-79]),point([x,-135])]);
+      const completed=await read();
+      assert.equal(R.sound(completed).status,'derived');
+      assert.equal(await ev('$("#status").classList.contains("warn")'),false);
+      assert.equal(completed.math.nodes.filter(n=>n.kind==='braid').length,1);
+      assert.deepEqual(completed.math.inputs,straight.math.inputs);
+      assert.deepEqual(completed.math.outputs,straight.math.outputs);
+      await screenshot('spiral-through-'+x);
+      await key('z',2);assert.deepEqual(await read(),sketch);
+    }
+    await key('z',2);assert.deepEqual(await read(),straight);
+    await draw([...spiral,point([68,-80]),point([68,-135])],'2 turns · Aᴸᴸ');
+    assert.equal((await read()).math.nodes.filter(n=>n.kind==='braid').length,1);
+    assert.equal(R.sound(await read()).status,'derived');
+    await key('z',2);assert.deepEqual(await read(),straight);
+    console.log('PASS An incomplete spiral stays exploratory until the pen crosses either shoulder. Undo restores both stages.');
     assert.deepEqual(b.errors,[]);
     console.log('PASS Portrait browser pen traced a three-turn curve in one gesture. Live hint, checked contraction to one arch, fixed ends and exact Undo. Two-turn extension kept the original strand.');
   }catch(e){

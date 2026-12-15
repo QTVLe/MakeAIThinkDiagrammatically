@@ -19,6 +19,9 @@ async function run(){
   const commit=async()=>{await tap('dialog button[type=submit]');await waitFor('!dialog.open');};
   try{
     await key('t');await delay(220);await tap('[data-act=workshop]');await key('t');await delay(160);await fresh();
+    assert.equal(await ev('s.doc.math.nodes.length'),0);
+    assert.equal(await ev('document.querySelector("#canvas").textContent.includes("Choose a piece")'),false);
+    assert.equal(await ev('document.querySelector("#palette [data-place]").getClientRects().length>0'),true);
     await key('/');await waitFor('!!document.querySelector("#quickFind")');await text('identity on x');await screenshot('finder');
     await key('Enter');await waitFor('placing?.id==="X"');await key('Enter');
     await waitFor('s.doc.math.wires.length===1');

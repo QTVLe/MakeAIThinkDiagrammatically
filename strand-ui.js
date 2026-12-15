@@ -486,7 +486,7 @@ const Eraser=(()=>{
   const radius=device=>device==='touch'?15:device==='pen'?8:10;
   const hardware=e=>e.pointerType==='pen'&&e.button===5;
   function targets(d){
-    const items=[];
+    const items=[],turns=new Set();
     function path(id,ps,tail=false){
       const xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);
       items.push({id,ps,tail,box:{left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)}});
@@ -500,6 +500,7 @@ const Eraser=(()=>{
         continue;
       }
       const arc=Duals.curve(d,n);
+      if(arc||p.apex)turns.add(n.id);
       if(p.apex){items.push({id:n.id,box:G.rect({...p,width:4,height:4})});continue;}
       if(arc){
         const s=arc==='cup'?1:-1,half=(p.width-40)/2;
@@ -509,8 +510,12 @@ const Eraser=(()=>{
       }else items.push({id:n.id,box:G.rect(p)});
     }
     for(const w of d.math.wires){
-      const tail=!!(d.geometry.nodes[w.from[0]].tip||d.geometry.nodes[w.to[0]].tip);
-      path(w.id,G.points(d,w),tail);
+      // A loose arm is part of the visible U, including its endpoint.
+      // Extended strands and connections still erase independently.
+      const a=w.from[0],b=w.to[0];
+      const owner=d.geometry.nodes[a].tip?b:d.geometry.nodes[b].tip?a:null;
+      if(turns.has(owner))path(owner,G.points(d,w));
+      else path(w.id,G.points(d,w),!!owner);
     }
     for(const n of d.math.nodes)if(M.boundary(n)&&!Strands.movingEnd(d,n.id))items.push({id:n.id,box:G.rect(d.geometry.nodes[n.id],4)});
     return items;

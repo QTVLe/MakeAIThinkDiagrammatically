@@ -56,7 +56,6 @@ html[data-theme=dark] .bridge{stroke:var(--bg)}
 html[data-theme=dark] .piece .sign rect{fill:#243652;stroke:#415775}
 html[data-theme=dark] .piece .sign text{fill:#c2d7ff}
 html[data-theme=dark] :is(.diagramThumb,.proofFigures>svg:not([width="20"]),.clipMini .diagramThumb,.rulePictures .diagramThumb,.labPair svg.diagramThumb){background:#111925;border-color:#334359}
-html[data-theme=dark] #empty h1{color:var(--ink)}
 html[data-theme=dark] #message{background:#2d415f;color:#eef5ff;border:1px solid #496086}
 html[data-theme=dark] #message.labReady{background:#174339;color:#b5f7df;border-color:#377762}
 html[data-theme=dark] :is(.wire.selected .halo,.wire:hover .halo){opacity:.34}

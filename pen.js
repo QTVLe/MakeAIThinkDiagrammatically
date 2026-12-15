@@ -74,9 +74,9 @@ var Pen=(()=>{
     }
     if(!marker&&!snap&&!e.altKey&&StrandUI.settings.turns&&g.ink.length>=3){
       const turns=inkTurns(g),n=turns.length,span=q.x-g.p.x;
-      if(n&&Math.abs(span)*view.z>18){
+      if(n&&(n>1||Math.abs(span)*view.z>18)){
         const {base,power}=Duals.level(s.doc,g.inkObject);
-        const next=power+(n%2?(turns[0].cap?1:-1)*Math.sign(span):0);
+        const next=turns.reduce((k,t)=>k+(t.cap?1:-1)*(n===1?Math.sign(span):t.direction),power);
         const o=s.doc.math.objects.find(o=>o.dual?.base===base&&o.dual.power===next);
         const count=Math.abs(next),mark=next>0?'ᴿ':'ᴸ';
         const destination=o?M.label(s.doc,o.id):M.label(s.doc,base)+(count<4?mark.repeat(count):mark+'('+count+')');
@@ -134,10 +134,14 @@ var Pen=(()=>{
     return Duals.peaks(g.ink,tolerance(),g.anchor?(g.anchor.side==='to'?1:-1):0);
   }
   function foldedStroke(d,g){
-    const c={type:'draw_bends',object:g.inkObject,tolerance:tolerance(),
+    const c={type:'draw_bends',sketch:true,object:g.inkObject,tolerance:tolerance(),
       stroke:g.ink.map(({x,y})=>({x,y})),...(g.anchor?{end:g.anchor.end}:{})};
     const plan=Duals.drawBends(d,c);
-    M.ensure(Verification.inspect(plan.after).valid,'The turns overlap another part of the starting row. Move the new stroke to one side.');
+    if(StrandUI.settings.over){
+      const tail=plan.commands.findLast(cmd=>cmd.type==='connect');
+      const crossing=Strands.over(d,plan.commands,tail.id);
+      if(crossing)return {...crossing,turn:true};
+    }
     return {commands:[c],keys:plan.keys,title:plan.title,turn:true};
   }
   function strand(d,ps,object,free){
@@ -148,14 +152,21 @@ var Pen=(()=>{
     if(from&&to)M.ensure(from.object===to.object,
       'Cannot connect '+M.label(d,from.object)+' to '+M.label(d,to.object)+'. Add a morphism between the strands.');
     object=from?.object||to?.object||object;
+    // Extending one loose end keeps its identity and its position relative
+    // to existing cups. Recreating the input would discard the source row.
+    const extend=from&&to?null:from||to;
     const commands=[],drop=[],points=ps.slice();
     const anchor=(hit,top,p)=>{
       if(!hit){
+        if(extend){
+          commands.push({type:'move',id:extend.end,x:p.x,y:p.y});
+          return [extend.end,0];
+        }
         const k=M.id('end');
         commands.push({type:'add',id:k,kind:top?'input':'output',object,x:p.x,y:p.y});
         return [k,0];
       }
-      drop.push(hit.end);
+      if(!extend)drop.push(hit.end);
       const old=G.points(d,hit.w);
       if(hit.tail&&!d.geometry.wires[hit.w.id].bends.length){
         points[top?0:points.length-1]=hit.port;
@@ -170,12 +181,13 @@ var Pen=(()=>{
     for(const p of points){high=Math.max(high,p.y);back=Math.max(back,high-p.y);}
     const monotone=back*view.z<15||back<.09*(b.y-a.y);
     const id=from?.w.id||to?.w.id||M.id('w');
-    commands.push({type:'connect',id,from:head,to:foot,bends:sample(points,monotone)});
+    const bends=sample(points,monotone);
+    commands.push(extend?{type:'reshape',id,bends}:{type:'connect',id,from:head,to:foot,bends});
     if(!free&&StrandUI.settings.over&&monotone){
       const auto=Strands.over(d,commands,id);
       if(auto)return auto;
     }
-    return {commands,keys:[id],title:monotone?(drop.length?'Joined strand':'Drew '+M.label(d,object)):'Sketch · pull an end back for a typed turn'};
+    return {commands,keys:[id],title:monotone?(extend?'Extended strand':drop.length?'Joined strand':'Drew '+M.label(d,object)):'Sketch · pull an end back for a typed turn'};
   }
   function finish(g,ms,free){
     if(!g.moved||g.ink.length<2)return false;
@@ -221,7 +233,8 @@ var Pen=(()=>{
       }
       plan=plan||strand(d,ps,g.inkObject,free);
       const after=Rules.apply(d,plan.commands),issues=G.inspect(after).issues;
-      if(issues.length)plan.title='Sketch · '+issues[0].message;
+      if(issues.length)plan.title=issues[0].code==='boundary'&&plan.turn?
+        'Sketch · Pull the inner end through the loop':'Sketch · '+issues[0].message;
       return StrandUI.commit(plan,ms);
     }catch(err){message(err.message,5500);return false;}
   }

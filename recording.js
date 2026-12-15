@@ -58,8 +58,15 @@ var Recording=((M,G,R,J,T)=>{
         entry.kind='exploratory';
         try{
           const reversed=entry.action==='undo';
-          const result=R.apply(reversed?after:before,[{type:'rewrite',id:raw.rewrite}]);
-          if(M.same(result.document,reversed?before:after)){
+          const source=reversed?after:before,target=reversed?before:after;
+          const command={type:'rewrite',id:raw.rewrite};
+          let result=R.apply(source,command);
+          // Older block slides used full rows for braids. Reconstruct that
+          // exact placement too, with the same graph and certificate checks.
+          if(result.checked.rule==='block-naturality'&&!M.same(result.document,target)){
+            result=R.apply(source,{...command,layout:'rows'});
+          }
+          if(M.same(result.document,target)){
             entry.proof=reversed?verify.reverse(result.proof):result.proof;
             verify.bind(entry.proof,before,after,'verified');
             entry.kind='verified';entry.reason=J.historyReason(result.checked.reason,entry.action);entry.rewrite=raw.rewrite;

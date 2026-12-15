@@ -415,6 +415,21 @@ var Theory=((M,G)=>{
     ensure(foot>head,'The outside ports overlap vertically. Separate the upper and lower context first.');
     const spacing=ps=>ps.length>1?Math.abs(ps.at(-1).x-ps[0].x)/(ps.length-1):0;
     const pitch=Math.max(106,Math.min(205,spacing(sources)||spacing(targets)||128));
+    const remove={type:'remove',ids:[...m.ids,...m.wires]};
+    let error='';
+    function accepts(after){
+      const check=api.sound(after);
+      if(check.status!=='derived'){error=check.reason;return false;}
+      ensure(same(after.math.inputs,d.math.inputs)&&same(after.math.outputs,d.math.outputs),'Boundary ordering would change.');
+      ensure(!same(api.sound(d).canonical,check.canonical),'The same ordered diagram would be recreated. No step is needed.');
+      return true;
+    }
+    if(api.fit){
+      // Try the local strand layout before allocating whole diagram rows.
+      const {commands,added}=weave(d,rows,inlets,outlets,fresh(d),{x,y,pitch,gap:0,reuseBox,startAt});
+      const fitted=api.fit(M.apply(d,[remove,...commands]),added);
+      if(fitted&&accepts(fitted))return {document:fitted,added,shifted:[]};
+    }
     const omit=new Set(m.ids);
     // A checked block slide may need more vertical room. Keep independent
     // tensor factors exactly in place, including manually shaped wires.
@@ -429,11 +444,10 @@ var Theory=((M,G)=>{
     }
     const crossX=[...sources,...targets];
     const outerX=crossX.length?crossX.reduce((s,p)=>s+p.x,0)/crossX.length:x;
-    let error='';
     for(const [gap,step,center] of [[52,pitch,x],[28,112,x],[52,146,outerX],[30,188,x]]){
       const length=span(rows,gap),expand=rows.length?Math.max(0,length+64-(foot-head)):0;
       const cy=rows.length?G.clamp(y,head+32+length/2,foot+expand-32-length/2):y;
-      const cmds=[{type:'remove',ids:[...m.ids,...m.wires]}];
+      const cmds=[remove];
       const shifted=[];
       if(expand>0)for(const n of d.math.nodes){
         const p=geo[n.id];if(omit.has(n.id)||p.y<foot||reuseBox&&!downstream.has(n.id))continue;
@@ -444,10 +458,8 @@ var Theory=((M,G)=>{
       const shaped=commands.filter(v=>v.type==='connect' && d.geometry.wires[v.id]?.bends.length);
       for(const keep of shaped.length?[true,false]:[false]){
         for(const v of shaped)v.bends=keep?d.geometry.wires[v.id].bends:[];
-        const after=M.apply(d,[...cmds,...commands]),check=api.sound(after);
-        if(check.status!=='derived'){error=check.reason;continue;}
-        ensure(same(after.math.inputs,d.math.inputs)&&same(after.math.outputs,d.math.outputs),'Boundary ordering would change.');
-        ensure(!same(api.sound(d).canonical,check.canonical),'The same ordered diagram would be recreated. No step is needed.');
+        const after=M.apply(d,[...cmds,...commands]);
+        if(!accepts(after))continue;
         return {document:after,added,shifted,smoothed:!keep&&shaped.length>0};
       }
     }

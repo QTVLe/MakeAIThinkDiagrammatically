@@ -44,6 +44,30 @@ test('checked block naturality for ordered, distinctly typed arities, both signs
   }
   assert.equal(count,64);
 });
+test('sliding a merge in either direction fits movable crossings without shifting boundaries',()=>{
+  const G=require('../geometry'),K=require('../kernel'),start=require('../examples').block();
+  for(let d of [start,R.apply(start,{type:'pull_braid',id:'cross12',dx:5,dy:-7})]){
+    for(const count of [2,1]){
+      const [r]=blocks(d),{document,proof}=R.apply(d,{type:'rewrite',id:r.id});
+      assert.ok(K.check(proof).valid);
+      assert.deepEqual(G.inspect(document).issues,[]);
+      for(const k of [...start.math.inputs,...start.math.outputs])
+        assert.deepEqual(document.geometry.nodes[k],start.geometry.nodes[k]);
+      const crossings=document.math.nodes.filter(n=>n.kind==='braid');
+      assert.equal(crossings.length,count);
+      for(const n of crossings){
+        assert.ok(document.geometry.nodes[n.id].contact);
+        assert.ok(G.braidGrip(document,n.id));
+      }
+      d=document;
+    }
+    assert.deepEqual(R.derive(d).canonical,R.derive(start).canonical);
+  }
+});
+test('recordings with full-row block slides still verify against their exact snapshots',()=>{
+  const old=require('../examples/Merge-naturality.weave-recording.json');
+  assert.deepEqual(Recording.unpack(old).map(e=>e.kind),['verified','verified']);
+});
 test('mixed signs, altered crossing provenance and missing slots never trigger a block law',()=>{
   const [start]=pair(1,2,true,1),[r]=blocks(start);
   const braids=start.math.nodes.filter(n=>n.kind==='braid');

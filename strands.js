@@ -194,6 +194,21 @@ var Strands=((M,G,Editing,Rules)=>{
         }
         const report=G.inspect(target);
         ensure(!report.issues.some(i=>i.code!=='open'),'A new issue would be created.');
+        // Leaving an unfinished loop through its other shoulder can put
+        // the input on the other side of a cup. Only accept the unique
+        // order forced by the new crossing, preserving all other starts.
+        if(!report.open.length&&M.sources(after).length&&Rules.derive(target).status!=='derived'){
+          const tip=wire(after,active).from[0],row=M.sourceRow(after);
+          const inside=G.inspect(d).issues.some(i=>i.code==='boundary'&&i.ids[0]===tip);
+          if(row&&inside&&node(after,tip).kind==='input'){
+            const {rows,complete}=M.sourceOrders(target,2);
+            const rest=items=>items.filter(id=>id!==tip);
+            if(complete&&rows.length===1&&same(rest(rows[0]),rest(row))){
+              const place={type:'order_sources',order:rows[0]};
+              result.push(place);target=M.apply(target,place);
+            }
+          }
+        }
         if(!report.open.length)ensure(Rules.sound(target).status==='derived','No valid expression.');
         return {commands:result,keys:added,after:target,title:'Pulled strand over · '+added.length+' explicit crossing'+(added.length===1?'':'s')};
       }catch{/* Try a smaller transition, then retain the unresolved sketch. */}

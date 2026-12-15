@@ -473,15 +473,19 @@ var Duals=((M,G)=>{
         while(lo>0&&Math.abs(ps[lo-1].y-ps[at].y)<flat)lo--;
         while(hi+1<ps.length&&Math.abs(ps[hi+1].y-ps[at].y)<flat)hi++;
         const mid=Math.round((lo+hi)/2);
-        turns.push({at:mid,cap:dir>0});
+        // Compare the two shoulders of this turn. In a spiral the pen
+        // sweeps back the other way at the next extremum.
+        while(lo>0&&Math.abs(ps[lo].y-ps[at].y)<tolerance)lo--;
+        while(hi<j&&Math.abs(ps[hi].y-ps[at].y)<tolerance)hi++;
+        const direction=Math.sign(ps[hi].x-ps[lo].x)||Math.sign(ps.at(-1).x-ps[0].x);
+        turns.push({at:mid,cap:dir>0,direction});
         at=j;dir=-dir;
       }
     }
     return turns;
   }
-  // A single open stroke can contain many cups and caps. This path
-  // handles successive turns sweeping to one side. Rotations across a
-  // mate need an explicit sign and go through crossedTurn instead.
+  // Each local reversal has its own ordering and its own dual level.
+  // The pen can retain an unfinished rotation as an exploratory drawing.
   function drawBends(d,c){
     const ps=c.stroke,tol=c.tolerance??12;
     ensure(Array.isArray(ps)&&ps.length>=3&&ps.length<=1800&&ps.every(finitePoint),'Draw a finite open curve.');
@@ -494,9 +498,6 @@ var Duals=((M,G)=>{
     const start=anchor?(anchor.kind==='output'?1:-1):0;
     const turns=peaks(ps,tol,start);
     ensure(turns.length&&turns.length<=24,'Draw between one and 24 clear turns per stroke.');
-    const direction=Math.sign(ps.at(-1).x-ps[0].x);
-    ensure(direction,'Finish the stroke on the other side of the bend.');
-    const i=direction>0?0:1;
     let head,lead=[],attached,first=turns[0].cap,object=type;
     const fresh=supply(d),ids=[],commands=[],created=[];
     if(anchor){
@@ -524,6 +525,9 @@ var Duals=((M,G)=>{
     }
     for(const turn of turns){
       const p=ps[turn.at],id=fresh('turn');
+      const {direction}=turn;
+      ensure(direction,'Finish the stroke on the other side of the bend.');
+      const i=direction>0?0:1;
       const right=turn.cap?direction>0:direction<0;
       const piece=structure(defs,object,right?'right':'left',fresh);
       defs=M.apply(defs,piece.commands);object=piece.other;
@@ -551,9 +555,11 @@ var Duals=((M,G)=>{
       const order={type:'order_sources',order:row};
       commands.push(order);after=M.apply(after,order);
     }
-    const report=G.inspect(after);
-    ensure(!report.hits.length,'For a crossing, draw to the first bend, lift the pen, then continue from the dot across the other leg.');
-    ensure(!report.issues.length,'Draw the turns a little farther apart and away from other strands. The drawing is unchanged.');
+    if(c.sketch!==true){
+      const report=G.inspect(after);
+      ensure(!report.hits.length,'For a crossing, draw to the first bend, lift the pen, then continue from the dot across the other leg.');
+      ensure(!report.issues.length,'Draw the turns a little farther apart and away from other strands. The drawing is unchanged.');
+    }
     return {after,commands,keys:ids,other:object,turn:true,title:(turns.length===1?
       (turns[0].cap?'Evaluation':'Coevaluation'):turns.length+' turns')+' · '+label(after,object)};
   }
@@ -670,13 +676,13 @@ var Duals=((M,G)=>{
       const path=cup?[...arc,...ps]:[...ps,...arc.reverse()];
       commands.push({type:'reshape',id:w.id,bends:G.fitted(path)});
     }
-    return M.apply(d,commands);
+    return commands;
   }
   // A free extremum and its two arms form one continuous curve. Spread
   // motion by distance along the string. Two loose ends on an isolated
   // arc follow only once the apex would overtake them. Keep all attached
   // ends fixed. Scale heights on compression to preserve monotonicity.
-  function freeTension(d,n,joins,near,dx,dy){
+  function freeTension(d,n,joins,near,dx,dy,neighbor=[]){
     const id=n.id,p=d.geometry.nodes[id],cup=signature(d,n).bend==='cup';
     const sign=cup?-1:1;
     const progress=k=>{
@@ -694,7 +700,7 @@ var Duals=((M,G)=>{
     function pull(t){
       const reach=Math.max(125,Math.hypot(dx,dy)*t*1.8);
       const x=p.x+dx*t,y=p.y+dy*t;
-      const commands=[{type:'shape_turn',id,x,y,width:p.width,height:p.height,apex:true}];
+      const commands=[...neighbor,{type:'shape_turn',id,x,y,width:p.width,height:p.height,apex:true}];
       for(const {w,ps,lengths} of arms){
         const span=Math.abs(ps.at(-1).y-p.y);
         const clearance=Math.min(span*.6,48);
@@ -734,10 +740,22 @@ var Duals=((M,G)=>{
       }
       return freeTension(d,n,joins,near,dx,dy);
     }
-    if(!near.length&&joins.length===2&&!p.apex){
+    if(near.length<=1&&joins.length===2&&!p.apex){
       try{
-        const loose=loosen(d,n,joins);
-        if(!G.inspect(loose).issues.length)return freeTension(loose,n,joins,near,dx,dy);
+        // Adjacent preset turns can already be touching at their box
+        // limits. Free both arcs so the hand can still compress the fold.
+        let loose=d,neighbor=[];
+        if(near.length&&!d.geometry.nodes[near[0]].apex){
+          const peer=peers[0],arms=[0,1].map(i=>connected(d,peer.id,away,i));
+          if(arms.every(Boolean)){
+            const release=loosen(d,peer,arms);
+            loose=M.apply(d,release);
+            // The shared arm is reshaped again by the grabbed turn.
+            neighbor=release.filter(c=>!joins.some(w=>w.id===c.id));
+          }
+        }
+        loose=M.apply(loose,loosen(loose,n,joins));
+        if(!G.inspect(loose).issues.length)return freeTension(loose,n,joins,near,dx,dy,neighbor);
       }catch{/* A crowded legacy arc can still use bounded span changes. */}
     }
     const depth=k=>sigma*(p.y-d.geometry.nodes[k].y)+curvature*(p.height+d.geometry.nodes[k].height);
