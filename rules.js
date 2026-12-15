@@ -48,7 +48,7 @@ var Rules=((M,G)=>{
     let front=m.inputs.map(k=>out(k,0));
     const pending=new Set(m.nodes.filter(n=>!M.boundary(n)));
     const sources=[...pending].filter(n=>!signature(d,n).inputs.length);
-    if(sources.length>1)return unknown('Choose the initial row to order the states and scalars. This leaves all wires in place.');
+    if(sources.length>1)return unknown('Review where the strands start. Choose a left-to-right order that fits the connections.');
     if(sources.length && front.length && !Number.isSafeInteger(sources[0].sourceAt))return unknown(signature(d,sources[0]).outputs.length?
       'Choose a gap for the zero-input state in Diagram check. Its position is independent of the drawn coordinates.':
       'Choose the initial row to locate the scalar among the inputs.');

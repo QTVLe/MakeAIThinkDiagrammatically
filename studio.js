@@ -76,42 +76,66 @@ function needsInitialRow(d){
   return !!(d.math.initialRow||a.length>1||a.length===1&&d.math.inputs.length&&!M.signature(d,a[0]).outputs.length);
 }
 function initialRowDialog(){
-  const d=s.doc,rev=s.revision,screen=d.geometry.nodes;
-  const input=k=>M.node(d,k).kind==='input',initial=M.sourceRow(d);
-  const geometric=()=>{
-    const keys=d.math.inputs.slice();
-    for(const n of M.sources(d).sort((a,b)=>screen[a.id].x-screen[b.id].x)){
-      const i=keys.findIndex(k=>screen[k].x>screen[n.id].x);
-      keys.splice(i===-1?keys.length:i,0,n.id);
-    }
-    return keys;
-  };
-  let order=initial||geometric();
-  const cmd=()=>({type:'order_sources',order});
-  modal('Order states and inputs','<p>Read this list from left to right. A state creates its outputs at its chosen gap. A scalar has no strands. Input order stays fixed.</p>'+
-    '<div id="tensorRow" class="tensorRow"></div><button type="button" class="outline" id="drawnRow">Use drawn order</button>'+
-    '<div id="rowResult" aria-live="polite"></div><p>This records an explicit tensor order. Moving a box later leaves it unchanged.</p>',()=>{
-      M.ensure(s.revision===rev,'The board changed. Reopen the initial row.');
-      return edit(cmd(),M.sources(d).map(n=>n.id));
-    },'Set initial row');
+  const d=s.doc,rev=s.revision,screen=d.geometry.nodes,initial=M.sourceRow(d);
+  const input=k=>M.node(d,k).kind==='input',sources=M.sources(d);
+  const {rows,complete}=M.sourceOrders(d);
+  const drawn=d.math.inputs.slice(),scalar=sources.some(n=>!M.signature(d,n).outputs.length);
+  for(const n of sources.slice().sort((a,b)=>screen[a.id].x-screen[b.id].x)){
+    const i=drawn.findIndex(k=>screen[k].x>screen[n.id].x);
+    drawn.splice(i<0?drawn.length:i,0,n.id);
+  }
+  const options=[...rows];
+  for(const opt of [drawn,initial])if(opt&&!options.some(x=>M.same(x,opt))&&
+    Verification.inspect(M.apply(d,{type:'order_sources',order:opt})).valid)options.unshift(opt);
+  const chosen=options.findIndex(x=>M.same(x,initial));
+  let index=chosen>=0?chosen:Math.max(0,options.findIndex(x=>M.same(x,drawn)));
+  let order=options[index]||drawn.slice();
+  const manual=!options.length&&!complete;
+  const command=()=>({type:'order_sources',order});
+  const only=complete&&options.length===1;
+  const intro=only?'The connections determine this order. The numbers show where the strands start, from left to right.':
+    options.length?'Select a left-to-right order. Each option fits all the connections. The drawing stays in place.':
+    manual?'This drawing has too many possible orders to check them all. Place each start where its wires enter the drawing.':
+    'These starts cannot all sit side by side. Check for an unmarked crossing or a missing connection. A nested arch may need to start beside an existing wire.';
+  modal('Where the strands start','<p>'+intro+'</p>'+
+    (scalar?'<p>A scalar is a process with no incoming or outgoing strands. Choose where it belongs among the other pieces.</p>':'')+
+    '<div id="rowMap"></div><div id="tensorRow" class="tensorRow"></div>'+
+    (options.length>1?'<div class="row"><button type="button" class="outline" id="previousRow">Previous</button><span class="spacer"></span><small id="rowCount"></small><span class="spacer"></span><button type="button" class="outline" id="nextRow">Next</button></div>':'')+
+    (manual?'<button type="button" class="outline" id="drawnRow">Use drawn order</button>':'')+
+    '<div id="rowResult" aria-live="polite"></div>',()=>{
+      M.ensure(s.revision===rev,'The board changed. Reopen this preview.');
+      if(M.same(initial,order)||!options.length&&!manual)return true;
+      M.ensure(Verification.inspect(M.apply(d,command())).valid,'This order does not fit the connections.');
+      return edit(command(),sources.map(n=>n.id));
+    },'Use this order');
+  const button=(i,step)=>'<button type="button" data-rank="'+i+'" data-step="'+step+'" title="Move '+(step<0?'left':'right')+'" '+(!order[i+step]?'disabled':'')+'>'+(step<0?'←':'→')+'</button>';
   function draw(){
-    const next=Rules.apply(d,cmd()),term=Verification.inspect(next);
-    const button=(index,step)=>'<button type="button" data-rank="'+index+'" data-step="'+step+'" title="Move '+(step<0?'left':'right')+'" '+(!order[index+step]?'disabled':'')+'>'+(step<0?'←':'→')+'</button>';
+    const next=Rules.apply(d,command()),term=Verification.inspect(next);
+    let marks='';
+    const b=G.bounds(d),radius=G.clamp(Math.max(b.width/30,b.height/20),10,35);
     $('#tensorRow').innerHTML=order.map((k,i)=>{
-      const n=M.node(d,k),sig=M.signature(d,n),name=input(k)?'Input '+(d.math.inputs.indexOf(k)+1):sig.outputs.length?'State':'Scalar';
-      return '<div class="row"><span class="tag">'+(i+1)+'</span><small>'+name+'</small><b>'+esc(M.label(d,n.generator||n.object))+'</b><span class="spacer"></span>'+
-        (input(k)?'':button(i,-1)+button(i,1))+'</div>';
+      const n=M.node(d,k),sig=M.signature(d,n),p=screen[k];
+      const name=input(k)?'Input':sig.bend==='cup'?'Arch':sig.outputs.length?'Box with no inputs':'Scalar';
+      const title=sig.bend==='cup'?sig.outputs.map(x=>M.label(d,x)).join(' ⊗ '):M.label(d,n.generator||n.object);
+      marks+='<g transform="translate('+p.x+' '+(p.y+(input(k)?10:0))+')"><circle r="'+radius+'" fill="#2657bb" stroke="white" stroke-width="2"/><text y="'+radius*.36+'" font-size="'+radius*1.17+'" font-weight="700" text-anchor="middle" fill="white">'+(i+1)+'</text></g>';
+      return '<div class="row"><span class="tag">'+(i+1)+'</span><small>'+name+'</small><b>'+esc(title)+'</b><span class="spacer"></span>'+
+        (input(k)||!manual?'':button(i,-1)+button(i,1))+'</div>';
     }).join('');
+    $('#rowMap').innerHTML=theoryThumb(d).replace('</svg>',marks+'</svg>');
     for(const el of $$('[data-rank]'))el.onclick=()=>{
       const a=Number(el.dataset.rank),b=a+Number(el.dataset.step);
       [order[a],order[b]]=[order[b],order[a]];draw();
     };
-    $('#rowResult').innerHTML=term.valid?'<h3>Checked expression</h3><div class="formula">'+esc(Rules.derive(next).expression)+'</div>':
-      '<p class="repair">'+esc(term.reason)+' Try another position or check the order of outgoing strands.</p>';
-    $('dialog button[type=submit]').disabled=M.same(initial,order);
-    $('dialog button[type=submit]').textContent=term.valid?'Set initial row':'Keep as sketch';
+    if($('#rowCount'))$('#rowCount').textContent='Order '+(index+1)+' of '+options.length;
+    $('#rowResult').innerHTML=term.valid?'<details><summary>Checked expression</summary><div class="formula">'+esc(Rules.derive(next).expression)+'</div></details>':
+      manual?'<p class="repair">This order would cross two strands. Move their starts or mark an explicit braid on the drawing.</p>':'';
+    const buttonSubmit=$('dialog button[type=submit]');
+    buttonSubmit.disabled=manual&&!term.valid;
+    buttonSubmit.textContent=M.same(initial,order)||!term.valid?'Done':'Use this order';
   }
-  $('#drawnRow').onclick=()=>{order=geometric();draw();};
+  const cycle=step=>{index=(index+options.length+step)%options.length;order=options[index];draw();};
+  if($('#nextRow')){$('#nextRow').onclick=()=>cycle(1);$('#previousRow').onclick=()=>cycle(-1);}
+  if($('#drawnRow'))$('#drawnRow').onclick=()=>{order=drawn.slice();draw();};
   draw();
 }
 function loneState(d){
@@ -245,8 +269,8 @@ function statusBody(d){
   if(source)body+=StrandUI.gapHint(d,source);
   if(needsInitialRow(d)){
     const row=M.sourceRow(d);
-    body+='<h3>Initial tensor row</h3><p>'+(row?esc(row.map(k=>{const n=M.node(d,k);return M.label(d,n.generator||n.object);}).join(' ⊗ ')):'Several states or a scalar need a position among the inputs. Preview a suggested order and move items left or right.')+
-      '</p>'+btn('initialRow','layout',row?'Edit initial row':'Preview initial row','','outline full');
+    body+='<h3>Where the strands start</h3><p>'+(row?'The starting order is recorded. Moving a piece keeps its place in that order.':'Choose how the upper arches and incoming pieces sit beside each other.')+
+      '</p>'+btn('initialRow','layout',row?'See start order':'Review start order','','outline full');
   }
   body+=StrandUI.suggestion(d);
   const opens=report.open,inner=opens.filter(a=>!M.boundary(M.node(d,a.p[0])));

@@ -6,14 +6,14 @@ var Journal = ((M,G)=>{
     return M.same(before.math,after.math)&&M.same(before.theory,after.theory)?'geometry':'construction';
   };
   const historyReason=(reason,action)=>reason&&action==='undo'?'Undo restores the earlier drawing. The original justification follows. '+reason:reason;
-  const start=doc=>({doc:M.finish(M.validate(doc)),revision:0,past:[],future:[],events:[]});
+  const start=doc=>({doc:M.completeRow(M.finish(M.validate(doc))),revision:0,past:[],future:[],events:[]});
   const summary=c=>({
     position_state:c.order?'Place state in initial row':'Place state '+c.side+' of strand',
     order_sources:'Set initial tensor order',place_state:c.at===null?'Clear state position':'Place state in gap '+(c.at+1),
     define_rule:c.replace?'Edit user axiom':'Define user axiom',remove_rule:'Remove user axiom',rename_theory:'Name theory',merge_theory:'Import theory',edit_generator:'Edit generator',delete_symbol:'Delete symbol',
     set_structures:'Choose structures',define_map:'Define structural maps',dagger:'Take dagger',decorate:c.kind==='twist'?'Insert twist':'Insert pivotal map',
     object:'Define object',generator:'Define morphism',style:'Edit symbol',add:'Place '+c.kind,
-    join_duals:'Join adjacent dual ends',specialize:'Create a typed variant',curve:'Change curve style',bend_wire:'Bend strand · '+c.mode,connect:'Connect wire',move:'Move selection',reshape:'Shape wire',pull:'Pull wire',flip:'Flip crossing',types:'Change crossing types',
+    shape_turn:'Shape a bend',join_duals:'Join adjacent dual ends',specialize:'Create a typed variant',curve:'Change curve style',bend_wire:'Bend strand · '+c.mode,connect:'Connect wire',move:'Move selection',reshape:'Shape wire',pull:'Pull wire',flip:'Flip crossing',types:'Change crossing types',
     remove:'Delete selection',order:'Reorder boundary',title:'Rename diagram',load:c.source==='history'?'Restore history snapshot':c.source==='tensor'?'Place beside · tensor':c.source==='compose'?'Attach below · composition':'Open diagram'
   }[c.type]||'Edit diagram');
   function batchLabel(commands){
@@ -24,7 +24,7 @@ var Journal = ((M,G)=>{
     if(!added.length&&links.length===1&&commands.some(c=>c.type==='types'))return 'Connect wire to braid';
     if(added.length===1&&added[0].kind==='box'&&links.length===2&&commands.some(c=>c.type==='remove'))return 'Insert morphism on a wire';
     if(added.length===links.length&&added.length&&added.every(c=>['input','output'].includes(c.kind)))return added.length===1?'Connect boundary':'Complete boundaries';
-    if(commands.length>1&&commands.every(c=>['move','reshape'].includes(c.type)))return 'Arrange drawing';
+    if(commands.length>1&&commands.every(c=>['move','reshape','shape_turn'].includes(c.type)))return 'Arrange drawing';
     return summary(commands[0]);
   }
   function dispatch(s,action,actor='human',compute=M.apply) {
@@ -47,6 +47,8 @@ var Journal = ((M,G)=>{
       const result=compute(before,commands);
       const isDoc=result.format==='weave/1';
       after=isDoc?M.finish(result,before):result.document;
+      const placing=commands.some(c=>['place_state','position_state','order_sources'].includes(c.type));
+      if(isDoc&&!placing&&(commands.some(c=>c.type==='load')||!M.same(before.math,after.math)))after=M.completeRow(after);
       M.validate(after);
       const checked=isDoc?null:result.checked;
       axiom=isDoc?undefined:result.axiom;

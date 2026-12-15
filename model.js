@@ -136,6 +136,64 @@ var Model = (() => {
     row.splice(list[0].sourceAt??0,0,list[0].id);
     return row;
   }
+  // Look for a unique explicit order using connectivity alone. This is
+  // a bounded construction aid. The checker still requires a stored row.
+  // Never guess when two orders work, a scalar is free, or a limit is hit.
+  function sourceOrders(d,maximum=24){
+    const src=sources(d),m=d.math,rows=[];
+    if(!src.length)return {rows,complete:true};
+    const V=typeof module==='object'?require('./verification.js'):Verification;
+    const pool=src.map(n=>n.id),length=pool.length+m.inputs.length;
+    const budget=Math.min(2048,Math.floor(50000/Math.max(1,m.nodes.length+m.wires.length)));
+    const partial=Object.freeze({rows,complete:false});
+    if(length>80||pool.length>9||!budget)return partial;
+    // Output wires never permute by themselves. Pairs that go directly
+    // to the boundary therefore supply necessary ordering constraints.
+    const inputs=new Set(m.inputs),initial=new Set([...pool,...inputs]);
+    const positions=new Map();
+    for(const w of m.wires)if(initial.has(w.from[0])){
+      const at=m.outputs.indexOf(w.to[0]);
+      if(at<0)continue;
+      const k=w.from[0],existing=positions.get(k);
+      positions.set(k,existing?[Math.min(existing[0],at),Math.max(existing[1],at)]:[at,at]);
+    }
+    const row=[],used=new Set(),board=clone(d);
+    clearPositions(board.math);
+    let attempts=0,work=0;
+    function visit(index,last){
+      if(++work>Math.max(1000,budget*12))return false;
+      if(row.length===length){
+        if(++attempts>budget)return false;
+        board.math.initialRow=row;
+        if(V.inspect(board).valid)rows.push([...row]);
+        return rows.length<maximum;
+      }
+      const options=index<m.inputs.length?[m.inputs[index],...pool]:pool;
+      for(const k of options){
+        if(used.has(k))continue;
+        const span=positions.get(k);
+        if(span&&span[0]<=last)continue;
+        // Don't schedule an item ahead of a required earlier output lane.
+        if(span&&[...positions].some(([id,other])=>id!==k&&!used.has(id)&&other[0]<span[1]))continue;
+        used.add(k);row.push(k);
+        if(!visit(index+(inputs.has(k)?1:0),span?span[1]:last))return false;
+        row.pop();used.delete(k);
+      }
+      return true;
+    }
+    const complete=visit(0,-1);
+    return {rows,complete};
+  }
+  function completeRow(d){
+    if(sourceRow(d))return d;
+    // Explicitly leaving a source unplaced is supported by the edit API.
+    const src=sources(d);
+    if(!src.length||src.some(n=>!signature(d,n).outputs.length))return d;
+    const {rows,complete}=sourceOrders(d,2);
+    if(!complete||rows.length!==1)return d;
+    const out=apply(d,{type:'order_sources',order:rows[0]});
+    return out;
+  }
   function setRow(d,order){
     const m=d.math,list=sources(d);
     clearPositions(m);checkRow(d,order);
@@ -300,6 +358,12 @@ var Model = (() => {
         }
         Object.assign(b,{x:c.x,y:c.y});break;
       }
+      case 'shape_turn': {
+        ensure(n?.kind==='box'&&signature(d,n).bend,'Choose a structural cup or cap.');
+        const {x,y,width,height}=c;
+        ensure([x,y,width,height].every(validNum)&&width>=56&&height>=24,'Keep a positive span and height for the turn.');
+        Object.assign(g.nodes[n.id],{x,y,width,height});break;
+      }
       case 'reshape':
         ensure(wire(d,c.id),'Select a wire to bend');g.wires[c.id]={bends:c.bends};break;
       case 'flip':
@@ -396,7 +460,7 @@ var Model = (() => {
     link('wl','beta','outL');link('wr','beta','outR',1);
     return validate(d);
   }
-  return {sources,sourceRow,setRow,clearPositions,tip,finish,id,clone,ensure,same,node,wire,generator,signature,portKey,portType,ports,boundary,
+  return {sources,sourceRow,sourceOrders,completeRow,setRow,clearPositions,tip,finish,id,clone,ensure,same,node,wire,generator,signature,portKey,portType,ports,boundary,
     label,color,nameList,blank,validate,dimensions,apply,sample};
 })();
 if (typeof module==='object')module.exports=Model;

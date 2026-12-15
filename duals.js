@@ -70,6 +70,34 @@ var Duals=((M,G)=>{
     }
     return result;
   }
+  const isTurn=(d,n)=>n?.kind==='box'&&signature(d,n).bend;
+  // A cap between two cups (or its reflection) straightens to ONE
+  // continuous arch. Release the old seam by spanning the two outside
+  // legs of the original curve. Keep their manual offsets when possible.
+  function stretchArch(d,out,r,a,b){
+    const geo=d.geometry.nodes;
+    for(const [leftover,removed,cup,tip] of [[a.from[0],r.cup,true,b],[b.to[0],r.cap,false,a]]){
+      const n=node(out,leftover);
+      if(isTurn(out,n)!==(cup?'cup':'cap'))continue;
+      const p=geo[leftover],q=geo[removed],s=cup?1:-1;
+      const l=Math.min(p.x-(p.width-40)/2,q.x-(q.width-40)/2);
+      const u=Math.max(p.x+(p.width-40)/2,q.x+(q.width-40)/2);
+      const y0=Math.min(p.y*s-p.height/2,q.y*s-q.height/2);
+      const wires=out.math.wires.filter(w=>w[cup?'from':'to'][0]===n.id);
+      if(wires.length!==2)continue;
+      const away=cup?'to':'from';
+      const room=Math.min(...wires.map(w=>s*G.port(out,away,w[away]).y))-y0-8;
+      if(room<24)continue;
+      const height=Math.min(room,Math.max(p.height,q.height,G.clamp((u-l)*.34,40,175)));
+      const after=M.clone(out);
+      Object.assign(after.geometry.nodes[n.id],{x:(l+u)/2,y:s*(y0+height/2),width:u-l+40,height});
+      after.geometry.wires[a.id]=M.clone(d.geometry.wires[tip.id]);
+      if(!G.inspect(after).issues.length)return M.validate(after);
+      after.geometry.wires[a.id].bends=[];
+      if(!G.inspect(after).issues.length)return M.validate(after);
+    }
+    return out;
+  }
   function contract(d,r){
     const a=wire(d,r.entry),b=wire(d,r.exit);
     const commands=[{type:'remove',ids:r.ids},{type:'connect',id:a.id,from:a.from,to:b.to}];
@@ -77,7 +105,7 @@ var Duals=((M,G)=>{
     if(row?.includes(r.cup)&&M.sources(d).length>1)commands.push({type:'order_sources',order:row.filter(k=>k!==r.cup)});
     const out=M.apply(d,commands);
     for(const n of out.math.nodes)if(n.pivot?.[0]===b.id)n.pivot[0]=a.id;
-    return M.validate(out);
+    return stretchArch(d,M.validate(out),r,a,b);
   }
   // A new turn may extend past a nearby end. Lengthen those boundary
   // leads only as far as needed, keeping all existing operations in place.
@@ -178,6 +206,55 @@ var Duals=((M,G)=>{
     if(moves.length){commands.push(...moves);after=M.apply(after,moves);}
     return {commands,keys,after,other,mode,side,title:(mode==='snake'?'Double bend':mode==='cap'?'Evaluation':'Coevaluation')+' · '+label(after,other)};
   }
+  // A turn is a piece of string. Pulling a shoulder changes the span.
+  // Pulling vertically into the next turn also flattens its neighbor.
+  function tension(d,id,grab,dx,dy){
+    const n=node(d,id),bend=isTurn(d,n);
+    if(!bend)return null;
+    const sigma=bend==='cap'?1:-1,side=sigma===1?'to':'from',away=side==='to'?'from':'to';
+    const p=d.geometry.nodes[id],span=p.width-40,curvature=.3775;
+    const shoulder=G.clamp((grab.x-p.x)*2/Math.max(1,span),-1,1);
+    const joins=[0,1].map(i=>connected(d,id,side,i)).filter(Boolean);
+    const peers=joins.map(w=>node(d,w[away][0])).filter(v=>isTurn(d,v)&&isTurn(d,v)!==bend);
+    const near=[...new Set(peers.map(v=>v.id))];
+    const depth=k=>sigma*(p.y-d.geometry.nodes[k].y)+curvature*(p.height+d.geometry.nodes[k].height);
+    const progress=k=>Math.max(0,-dy*sigma/Math.max(30,depth(k)));
+    const shape=(k,x,y,width,height)=>({type:'shape_turn',id:k,x,y,width,height});
+    function pull(t){
+      const take=dx*t,delta=dy*t;
+      const width=Math.max(64,p.width+shoulder*take);
+      const x=p.x+take-.5*shoulder*(width-p.width);
+      const height=G.clamp(p.height+sigma*delta*.46,24,Math.max(320,p.height));
+      let y=p.y+delta+sigma*(p.height-height)*curvature;
+      const commands=[];
+      for(const k of near){
+        const b=d.geometry.nodes[k];
+        const h=G.clamp(b.height*(1-.64*t*Math.min(1,progress(k))),24,b.height);
+        const center=b.y+sigma*(h-b.height)*curvature;
+        if(h!==b.height)commands.push(shape(k,b.x,center,b.width,h));
+        const limit=center*sigma+(height+h)/2+4;
+        y=sigma*Math.max(y*sigma,limit);
+      }
+      commands.push(shape(id,x,y,width,height));
+      let after=M.apply(d,commands);
+      const pad=clearance(after);
+      if(pad.length){commands.push(...pad);after=M.apply(after,pad);}
+      return {commands,after};
+    }
+    return {near,progress,pull};
+  }
+  // Existing files may already contain a turn pulled past its neighbors.
+  // Move only the affected arc and short leads back into a usable range.
+  function restoreTurn(d,k){
+    const bend=isTurn(d,node(d,k));
+    if(!bend)return [];
+    const sign=bend==='cap'?1:-1,side=sign===1?'to':'from',other=side==='from'?'to':'from';
+    const p=d.geometry.nodes[k],wires=[0,1].map(i=>connected(d,k,side,i)).filter(Boolean);
+    const floor=Math.max(...wires.map(w=>sign*G.port(d,other,w[other]).y))+p.height/2+44;
+    if(sign*p.y>floor)return [];
+    const commands=[{type:'move',id:k,x:p.x,y:sign*floor}];
+    return [...commands,...clearance(M.apply(d,commands))];
+  }
   // Two existing ends can be closed without inventing a third boundary.
   // Read the boundary order before looking at any drawing coordinates.
   function pairing(d,ends){
@@ -231,6 +308,6 @@ var Duals=((M,G)=>{
     if(!def.outputs.length&&def.inputs.length===2)return 'cap';
     return null;
   }
-  return {level,dual,structure,snakes,contract,plan,pairing,join,curve};
+  return {level,dual,structure,snakes,contract,plan,tension,restoreTurn,pairing,join,curve};
 })(typeof module==='object'?require('./model'):Model,typeof module==='object'?require('./geometry'):Geometry);
 if(typeof module==='object')module.exports=Duals;

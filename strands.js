@@ -332,6 +332,12 @@ var Strands=((M,G,Editing,Rules)=>{
         options.push({commands,title,score:score(v),after:t});
       }catch{/* An unavailable layout is never a repair suggestion. */}
     }
+    const turns=new Set(wires.flatMap(w=>[w.from[0],w.to[0]]));
+    const duals=typeof module==='object'?require('./duals'):Duals;
+    for(const k of turns){
+      const arc=duals.restoreTurn(d,k);
+      if(arc.length)tryPlan(arc,'Restore space between the turns');
+    }
     const untwist=[];
     for(const w of wires){
       const ps=G.points(d,w);
