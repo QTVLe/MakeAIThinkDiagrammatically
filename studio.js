@@ -22,6 +22,44 @@ function previewBatch(title,description,commands,keys=[],confirm='Apply changes'
     },confirm);
   dialog.classList.add('rulePreview');
 }
+function reviewBoundary(plan,action,next,adviceId,shown){
+  const {drawn,kept}=plan,revision=s.revision,recovery=!action;
+  const loading=recovery||action.commands.some(c=>c.type==='load');
+  const left=loading?kept:s.doc;
+  const rows=['inputs','outputs'].filter(side=>!M.same(left.math[side],drawn.math[side]));
+  // Each number follows the same endpoint in both columns, even for A ⊗ A.
+  const column=(d,heading)=>{
+    const labels=rows.map(side=>{
+      const order=left.math[side],items=d.math[side].map(k=>{
+        const i=order.indexOf(k),n=M.node(d,k);
+        return '<span class="changeKind">'+esc(M.label(d,n.object))+' · '+(i<0?'new':i+1)+'</span>';
+      });
+      return '<p>'+(side==='inputs'?'Inputs':'Outputs')+' from left</p><div class="row" style="flex-wrap:wrap">'+items.join(' ')+'</div>';
+    }).join('');
+    const issue=G.inspect(d).issues[0];
+    return '<div><h3>'+heading+'</h3>'+theoryThumb(d,plan.ids)+labels+
+      (issue?'<p class="repair">'+esc(issue.code==='intersection'?'Choose over or under after this move.':issue.message)+'</p>':'')+'</div>';
+  };
+  const choice=loading?'This older drawing placed some ends in a different order from the saved list. Keep the list by moving the ends, or use their pictured positions.':
+    'This move takes an end past another. Changing the order can change the diagram, even when two labels match.';
+  theoremUI.expected=revision;
+  modal(loading?'Which order should open?':'Change endpoint order?',
+    '<p>'+choice+' The numbers follow individual ends.</p><div class="compareRule" data-boundary-review>'+
+    column(left,loading?'Saved order':'Now')+column(drawn,loading?'As drawn':'After the move')+'</div>'+
+    '<p>Undo restores the previous drawing. This choice does not mark a strand over or under.</p>'+
+    (loading&&!recovery?'<button type="button" class="outline full" id="keepOrder">Open with saved order</button>':''),()=>{
+      M.ensure(s.revision===revision,'The drawing changed. Reopen this preview.');
+      const ok=recovery?edit({type:'load',document:drawn},[]):act({...action,acceptOrder:plan.next},next,adviceId,shown);
+      if(ok&&loading&&!live)fit();
+      return ok;
+    },loading?'Use pictured order':'Move and reorder');
+  dialog.classList.add('rulePreview');
+  if(recovery)$('dialog .actions [data-act="close"]').textContent='Keep saved order';
+  if($('#keepOrder'))$('#keepOrder').onclick=()=>{
+    if(s.revision!==revision){$('#error').textContent='The drawing changed. Reopen this preview.';return;}
+    dialog.close();loadDocument(kept);
+  };
+}
 function stopConnector(){
   connector=null;
   if(!gesture)$('#overlay').innerHTML='';
@@ -247,7 +285,7 @@ function statusBody(d){
     reverse:'Review both endpoints and the path between them.',
     loop:'A self-crossing has no interpretation in this theory. Smooth or redraw it.',
     alignment:'Separate the endpoints so their left-to-right order is visible.',
-    order:'Move the endpoints back or explicitly adopt their drawn order.',
+    order:'This old snapshot uses a different endpoint list. Restore the frame to choose the order to keep.',
     collision:'Move the overlapping pieces apart or try a layered layout.',
     intersection:'Choose a signed braid explicitly, or move the curves apart.',
     boundary:'Move all inputs above the boxes and all outputs below them.'
@@ -294,7 +332,7 @@ function statusBody(d){
       <div class="repairActions">${fix('issue','Locate')}
         ${i.code==='type'?fix('disconnectIssue','Disconnect wire')+fix('repairType','Change one box…'):''}
         ${['reverse','loop','collision'].includes(i.code)&&entry?fix('smoothIssue','Repair strand…'):''}
-        ${i.code==='order'?fix('orderPreview','Use drawn order…'):''}
+        ${i.code==='order'&&!preview?fix('orderPreview','Review endpoints…'):''}
         ${i.code==='intersection'&&hit>=0?panelButton('pickHit','Choose crossing…',`data-index="${hit}"`,'mutedLink'):''}
       </div></article>`;
   }

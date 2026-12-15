@@ -44,10 +44,10 @@ function historySummary(s){
     return rest;
   });
 }
-function normalizeAction(a,revision) {
+function normalizeAction(a,revision,human=false) {
   ensure(a && ['edit','undo','redo'].includes(a.type),'Unknown action');
   if(a.type==='edit')ensure(Array.isArray(a.commands)&&a.commands.length>0&&a.commands.length<=2000,'Expected a nonempty command list (up to 2000 commands)');
-  return {type:a.type,commands:a.commands,revision,duration:a.duration};
+  return {type:a.type,commands:a.commands,revision,duration:a.duration,acceptOrder:human?a.acceptOrder:undefined};
 }
 function copyJournal(s){
   return {...s,past:[...s.past],future:[...s.future],events:[...s.events]};
@@ -79,7 +79,7 @@ class Room {
   }
   snapshot(){
     const {revision,doc,events,past,future}=this.s;
-    return {revision,doc,events,past:{length:past.length},future:{length:future.length},...this.roomInfo()};
+    return {revision,doc,events,reviewOrder:this.s.reviewOrder,past:{length:past.length},future:{length:future.length},...this.roomInfo()};
   }
   signal(){
     this.emit({type:'presence',...this.roomInfo()});
@@ -282,7 +282,7 @@ class Room {
           return {revision:this.revision};
         case 'edit':
           ensure(validId(a.client)&&validId(a.request),'Invalid client or request');
-          return this.dispatch(normalizeAction(a.action,a.revision),'human',a.client,a.request);
+          return this.dispatch(normalizeAction(a.action,a.revision,true),'human',a.client,a.request);
         case 'decision':return this.decide(a);
         case 'access':return this.setAccess(a);
         case 'stop':return this.stop();

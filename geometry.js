@@ -240,6 +240,14 @@ var Geometry = ((M) => {
     const sort=(list)=>[...list].sort((a,b)=>d.geometry.nodes[a].x-d.geometry.nodes[b].x);
     return {type:'order',inputs:sort(d.math.inputs),outputs:sort(d.math.outputs)};
   }
+  // Ordered endpoints are identities, not just a word of object labels.
+  function orderChange(d){
+    const next=order(d),ids=[];
+    for(const side of ['inputs','outputs'])next[side].forEach((id,i)=>{
+      if(d.math[side][i]!==id)ids.push(id);
+    });
+    return ids.length?{next,ids}:null;
+  }
   function inspect(d) {
     const {math:m,geometry:g}=d, issues=[],hits=[],badWires=new Set(),open=[],used=new Set(),strands=[];
     const issue=(code,message,ids)=>issues.push({code,message,ids});
@@ -263,8 +271,8 @@ var Geometry = ((M) => {
       if(n.kind==='braid')for(const i of [0,1])strands.push({id:n.id,ps:strand(d,n,i),i});
     }
     if(open.length)issue('open',`${open.length} open port${open.length===1?'':'s'}`,Array.from(new Set(open.map(p=>p.p[0]))));
-    const orderCmd=order(d);
-    if(!M.same(m.inputs,orderCmd.inputs)||!M.same(m.outputs,orderCmd.outputs))issue('order','Boundary order differs from the drawing',[...m.inputs,...m.outputs]);
+    const change=orderChange(d);
+    if(change)issue('order','Some endpoints have traded places',change.ids);
     for(const list of [m.inputs,m.outputs]){
       if(list.some((k,i)=>i && g.nodes[k].x===g.nodes[list[i-1]].x))issue('alignment','Separate boundary points horizontally',list);
     }
@@ -331,6 +339,6 @@ var Geometry = ((M) => {
     });
     return commands;
   }
-  return {port,points,knots,strand,offsets,path,simple,nearest,pull,retrace,ease,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,order};
+  return {port,points,knots,strand,offsets,path,simple,nearest,pull,retrace,ease,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,order,orderChange};
 })(typeof module==='object'?require('./model.js'):Model);
 if(typeof module==='object')module.exports=Geometry;

@@ -172,6 +172,10 @@ function refresh(){
   $('[data-act=undo]').disabled=!s.past.length;
   $('[data-act=redo]').disabled=!s.future.length;
   paint();updateContext();viewport();renderDrawer();
+  if(s.reviewOrder&&!dialog.open){
+    const drawn=s.reviewOrder;delete s.reviewOrder;
+    reviewBoundary({drawn,kept:s.doc,ids:[]});
+  }
 }
 function select(keys){
   stopConnector();
@@ -195,7 +199,10 @@ function act(action,next=selected,adviceId,shown=false){
     selected=next;saveLocal();refresh();
     if(s.revision!==rev)showChange(s.events.at(-1),shown);
     return true;
-  }catch(e){message(e.message);refresh();return false;}
+  }catch(e){
+    if(e.boundary){refresh();reviewBoundary(e.boundary,action,next,adviceId,shown);return false;}
+    message(e.message);refresh();return false;
+  }
 }
 function edit(commands,next=selected,ms=0,shown=false){
   return act({type:'edit',commands:Array.isArray(commands)?commands:[commands],duration:ms},next,undefined,shown);

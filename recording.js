@@ -77,10 +77,13 @@ var Recording=((M,G,R,J,T)=>{
   function restore(s){
     // Earlier editions allowed bare ports. Upgrade only live snapshots.
     // Imported recordings are still audited against the original raw data.
-    s.doc=M.finish(M.validate(s.doc));
+    delete s.reviewOrder;
+    s.doc=J.recover(s.doc,s);
     for(const name of ['past','future','events']){
       s[name]=s[name].map(e=>{
-        const clean=unpack(pack([{...e,before:M.finish(M.validate(e.before)),after:M.finish(M.validate(e.after))}]))[0];
+        const changed=G.orderChange(M.validate(e.before))||G.orderChange(M.validate(e.after));
+        const clean=unpack(pack([{...e,before:J.recover(e.before),after:J.recover(e.after),
+          ...(changed?{kind:'exploratory',rewrite:undefined,axiom:undefined,label:'Recovered endpoint order'}:{})}]))[0];
         if(['verified','user axiom'].includes(e.kind)&&!clean.proof){
           clean.kind='exploratory';clean.label='Unconfirmed recorded move';
         }

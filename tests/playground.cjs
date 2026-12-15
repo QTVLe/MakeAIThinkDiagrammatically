@@ -93,8 +93,14 @@ const path=require('node:path'),fs=require('node:fs');
     await place('[data-place="identity"][data-id="A"]',-95,0);
     await place('[data-place="identity"][data-id="B"]',95,0);
     const outs=(await math()).outputs;
-    await drag(world(-95,89),world(149,98),1);await drag(world(95,89),world(-149,98),1);
-    // Move the two ends into opposite positions without modifying order implicitly.
+    const unswapped=await state();
+    await drag(world(-95,89),world(149,98),1);
+    await waitFor('dialog.open&&!!document.querySelector("[data-boundary-review]")');
+    assert.deepEqual(await state(),unswapped);await screenshot('review-boundary');
+    await key('Escape');assert.deepEqual(await state(),unswapped);
+    await drag(world(-95,89),world(149,98),1);await click('dialog [type=submit]');
+    await drag(world(95,89),world(-149,98),1);
+    assert.deepEqual((await math()).outputs,[...outs].reverse());
     const swapped=await state();
     if(swapped.geometry.nodes[outs[0]].x<swapped.geometry.nodes[outs[1]].x)throw Error('Endpoints did not move');
     assert.equal((await math()).nodes.filter(n=>n.kind==='braid').length,0);
@@ -102,9 +108,8 @@ const path=require('node:path'),fs=require('node:fs');
     await screenshot('unresolved');
     await click('[data-hit="0"]');await click('[data-promote="-1"]');
     assert.equal((await math()).nodes.find(n=>n.kind==='braid')?.sign,-1);
-    await act('status');await delay(210);await act('orderPreview');assert.equal(await status(),'Exploratory');
-    await click('dialog [type=submit]');assert.equal(await status(),'Well typed');
-    check('Raw intersection stays unresolved until the user chooses under and explicitly reorders the boundary');
+    assert.equal(await status(),'Well typed');
+    check('Endpoint swap requires preview. Raw intersection stays unresolved until the user chooses under.');
     assert.deepEqual(b.errors,[]);check('No page errors');
   } catch(e){
     await screenshot('failure');

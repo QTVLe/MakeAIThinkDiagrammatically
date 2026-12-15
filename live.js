@@ -47,7 +47,7 @@ class LiveSession {
     if(changed && packet.revision<=s.revision)return;
     if(first){
       const {revision,doc,past,future,events}=packet;
-      s={revision,doc,past,future,events};
+      s={revision,doc,past,future,events,reviewOrder:packet.reviewOrder};
       this.ready=true;this.pending=null;$('#sync').textContent='Local session';
     }else if(changed){
       const event={...packet.event,before:s.doc,after:packet.doc};
@@ -90,8 +90,7 @@ class LiveSession {
     if(!this.ready||this.pending){message(this.ready?'Finishing the previous edit':'The shared session is reconnecting');return false;}
     const request=M.id('r'),lease=this.lease;
     const load=action.commands?.some(c=>c.type==='load');
-    try{if(action.type==='edit')Rules.apply(s.doc,action.commands);}
-    catch(e){message(e.message);refresh();return false;}
+    if(action.type==='edit')J.prepare(s.doc,Rules.apply(s.doc,action.commands),action);
     this.pending={request,next,load};
     const commit=async()=>{
       try{
