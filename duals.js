@@ -105,6 +105,17 @@ var Duals=((M,G)=>{
     if(row?.includes(r.cup)&&M.sources(d).length>1)commands.push({type:'order_sources',order:row.filter(k=>k!==r.cup)});
     const out=M.apply(d,commands);
     for(const n of out.math.nodes)if(n.pivot?.[0]===b.id)n.pivot[0]=a.id;
+    if(d.geometry.nodes[r.cup].apex&&d.geometry.nodes[r.cap].apex){
+      // Flatten only the reversing interval. An isotonic fit retains the
+      // surrounding hand-shaped shoulders and the exact attachment points.
+      const start=G.points(d,a),middle=G.points(d,wire(d,r.middle)),end=G.points(d,b);
+      if(start[0].y<end.at(-1).y){
+        const path=[...start,...middle.reverse().slice(1),...end.slice(1)];
+        const shape=G.fitted(path);
+        const fitted=M.apply(out,{type:'reshape',id:a.id,bends:shape});
+        if(!G.inspect(fitted).issues.length)return fitted;
+      }
+    }
     return stretchArch(d,M.validate(out),r,a,b);
   }
   // A new turn may extend past a nearby end. Lengthen those boundary
@@ -316,6 +327,61 @@ var Duals=((M,G)=>{
     return {commands,keys:[id],after,other,mode:c.mode,side:c.side,turn:true,
       title:(cap?'Evaluation':'Coevaluation')+' · '+label(after,other)};
   }
+  // Intersect one traced turn with the neighbouring lead. Keep the user's
+  // actual apex, old arc, free end and external ports in place. Only the
+  // small neighbourhood of the transverse contact becomes a braid.
+  function crossedTurn(d,c,w,object){
+    const cap=c.mode==='cap',root=cap?'from':'to',[k,i]=w[root];
+    if(isTurn(d,node(d,k))!==(cap?'cup':'cap'))return null;
+    const peer=connected(d,k,root,1-i);
+    if(!peer)return null;
+    const fresh=supply(d),plan=extend(d,c,w,object,fresh),base=plan.after;
+    const report=G.inspect(base),hit=report.hits[0],id=plan.keys[0];
+    if(report.hits.length!==1||!hit.convertible||![hit.a,hit.b].includes(peer.id))return null;
+    const moving=wire(base,hit.a===peer.id?hit.b:hit.a);
+    if(!moving||moving[cap?'to':'from'][0]!==id)return null;
+    const commands=G.contact(base,hit,1,fresh),braid=commands[1];
+    const left=commands.find(x=>x.type==='connect'&&x.id===moving.id).to[1]===0;
+    braid.sign=(left?1:-1)*(c.around==='over'?1:-1);
+    if(!cap)commands.push({type:'position_state',id,wire:peer.id,side:left?'left':'right'});
+    const after=M.apply(base,commands);
+    const verify=typeof module==='object'?require('./verification'):Verification;
+    if(!verify.inspect(after).valid||G.inspect(after).issues.length)return null;
+    return {...plan,after,keys:[id,braid.id],commands:[...plan.commands,...commands],
+      title:label(after,plan.other)+' · pulled strand '+c.around};
+  }
+  // A local reversal has two extrema. Split the actual material path at
+  // those points, reversing only the middle run, and place the structural
+  // maps there. The wire's two original endpoints never move.
+  function extrema(ps){
+    let peak=0,high=0,low=0,back=0;
+    for(let j=1;j<ps.length;j++){
+      if(ps[j].y>ps[peak].y)peak=j;
+      const diff=ps[peak].y-ps[j].y;
+      if(diff>back){back=diff;high=peak;low=j;}
+    }
+    return {high,low,back};
+  }
+  function fold(d,c,w,object,fresh){
+    ensure(Array.isArray(c.trace)&&c.trace.length===47&&c.trace.every(p=>Array.isArray(p)&&p.length===2&&finitePoint({x:p[0],y:p[1]})),
+      'Supply the 47 material offsets of one folded wire.');
+    const a=G.port(d,'from',w.from),b=G.port(d,'to',w.to),ps=G.knots(a,b,c.trace);
+    const {high,low,back}=extrema(ps);
+    ensure(high>0&&low<48&&back>.01,'Place the two turning points inside the wire.');
+    const sign=c.side==='right'?1:-1,i=sign===1?0:1;
+    const peak=ps[high],valley=ps[low];
+    ensure(peak.y>a.y&&valley.y<b.y,'Pull the middle rather than the loose end.');
+    const runs=[ps.slice(0,high+1),ps.slice(high,low+1).reverse(),ps.slice(low)];
+    ensure(runs.every(run=>G.retrace(run).back<4),'One fold at a time. This pull turned back twice.');
+    const {commands,cup,cap,other}=structure(d,object,c.side,fresh);
+    const u=fresh('turn'),v=fresh('turn');
+    const link=(from,to,ps,id=fresh('link'))=>({type:'connect',id,from,to,bends:G.fitted(ps)});
+    commands.push({type:'remove',ids:[w.id]},pointTurn(u,cup,valley,[w.id,1-i]),pointTurn(v,cap,peak),
+      link(w.from,[v,i],runs[0],w.id),link([u,i],[v,1-i],runs[1]),link([u,1-i],w.to,runs[2]));
+    const after=M.apply(d,commands);
+    return {commands,keys:[u,v],after,other,mode:c.mode,side:c.side,turn:true,
+      title:'Double bend · '+label(after,other)};
+  }
   function plan(d,c){
     const {side,mode}=c;
     ensure(['left','right'].includes(side)&&['cup','cap','snake'].includes(mode),'Choose a bend and side.');
@@ -327,8 +393,14 @@ var Duals=((M,G)=>{
     if(c.around!==undefined){
       ensure(mode!=='snake'&&['over','under','outside'].includes(c.around)&&
         (c.span===undefined||Number.isFinite(c.span)&&c.span>0&&c.span<=1800),'Choose a rotation side and span.');
+      if(c.stroke&&c.around!=='outside'){
+        const drawn=crossedTurn(d,c,w,object);
+        ensure(drawn,'Take the stroke across the other leg once, then finish on its far side.');
+        return drawn;
+      }
       return roll(d,c,w,object,fresh);
     }
+    if(mode==='snake'&&c.trace!==undefined)return fold(d,c,w,object,fresh);
     if(mode!=='snake'&&c.tipX!==undefined)return extend(d,c,w,object,fresh);
     const dir=mode==='cup'?(side==='right'?'left':'right'):side;
     const {commands,other,cup,cap}=structure(d,object,dir,fresh);
@@ -408,9 +480,27 @@ var Duals=((M,G)=>{
     if(moves.length){commands.push(...moves);after=M.apply(after,moves);}
     return {commands,keys,after,other,mode,side,title:(mode==='snake'?'Double bend':mode==='cap'?'Evaluation':'Coevaluation')+' · '+label(after,other)};
   }
+  // Promote a preset arc to the same material representation on its
+  // first direct grab. Sample the two halves of the displayed cubic.
+  function loosen(d,n,joins){
+    const p=d.geometry.nodes[n.id],cup=signature(d,n).bend==='cup',s=cup?1:-1;
+    function half(j){
+      const t=j/48;
+      return {x:p.x+(p.width-40)*(t*t*(3-2*t)-.5),y:p.y+s*p.height*(.5-3*1.17*t*(1-t))};
+    }
+    const commands=[{type:'shape_turn',id:n.id,...half(24),width:56,height:24,apex:true}];
+    for(const w of joins){
+      const i=(cup?w.from:w.to)[1],ps=G.points(d,w);
+      const arc=Array.from({length:24},(_,j)=>half(24+(i?j:-j)));
+      const path=cup?[...arc,...ps]:[...ps,...arc.reverse()];
+      commands.push({type:'reshape',id:w.id,bends:G.fitted(path)});
+    }
+    return M.apply(d,commands);
+  }
   // A free extremum and its two arms form one continuous curve. Spread
-  // motion by distance along the string while keeping the two remote ends
-  // fixed. Scale heights separately on compression to preserve monotonicity.
+  // motion by distance along the string. Two loose ends on an isolated
+  // arc follow only once the apex would overtake them. Keep all attached
+  // ends fixed. Scale heights on compression to preserve monotonicity.
   function freeTension(d,n,joins,near,dx,dy){
     const id=n.id,p=d.geometry.nodes[id],cup=signature(d,n).bend==='cup';
     const sign=cup?-1:1;
@@ -425,20 +515,24 @@ var Duals=((M,G)=>{
       for(let j=1;j<ps.length;j++)lengths.push(lengths.at(-1)+G.dist(ps[j-1],ps[j]));
       return {w,ps,lengths};
     });
+    const isolated=!near.length&&arms.every(({w})=>M.boundary(node(d,(cup?w.to:w.from)[0])));
     function pull(t){
       const reach=Math.max(125,Math.hypot(dx,dy)*t*1.8);
       const x=p.x+dx*t,y=p.y+dy*t;
       const commands=[{type:'shape_turn',id,x,y,width:p.width,height:p.height,apex:true}];
       for(const {w,ps,lengths} of arms){
         const span=Math.abs(ps.at(-1).y-p.y);
+        const clearance=Math.min(span*.6,48);
+        const carry=isolated?sign*Math.min(0,sign*dy*t+span-clearance):0;
+        if(carry)commands.push({type:'move',id:(cup?w.to:w.from)[0],x:ps.at(-1).x,y:ps.at(-1).y+carry});
         const radius=Math.min(reach,lengths.at(-1));
         const points=ps.map((q,j)=>{
           if(!j)return {x,y};
-          if(j===ps.length-1)return q;
+          if(j===ps.length-1)return {x:q.x,y:q.y+carry};
           const r=G.clamp(lengths[j]/radius,0,1),u=Math.abs(q.y-p.y);
           const a=1-r*r*(3-2*r),scale=Math.max(Math.abs(dy*t)*2+1,reach);
-          const b=span<=scale?1-u/span:Math.max(0,1-u/scale)**2;
-          return {x:q.x+dx*t*a,y:q.y+dy*t*b};
+          const b=span<=scale||carry?1-u/span:Math.max(0,1-u/scale)**2;
+          return {x:q.x+dx*t*a,y:q.y+dy*t*b+carry*(1-b)};
         });
         if(!cup)points.reverse();
         commands.push({type:'reshape',id:w.id,bends:G.offsets(points)});
@@ -459,6 +553,12 @@ var Duals=((M,G)=>{
     const peers=joins.map(w=>node(d,w[away][0])).filter(v=>isTurn(d,v)&&isTurn(d,v)!==bend);
     const near=[...new Set(peers.map(v=>v.id))];
     if(p.apex&&joins.length===2)return freeTension(d,n,joins,near,dx,dy);
+    if(!near.length&&joins.length===2&&!p.apex){
+      try{
+        const loose=loosen(d,n,joins);
+        if(!G.inspect(loose).issues.length)return freeTension(loose,n,joins,near,dx,dy);
+      }catch{/* A crowded legacy arc can still use bounded span changes. */}
+    }
     const depth=k=>sigma*(p.y-d.geometry.nodes[k].y)+curvature*(p.height+d.geometry.nodes[k].height);
     const progress=k=>Math.max(0,-dy*sigma/Math.max(30,depth(k)));
     const shape=(k,x,y,width,height)=>({type:'shape_turn',id:k,x,y,width,height});
@@ -550,6 +650,6 @@ var Duals=((M,G)=>{
     if(!def.outputs.length&&def.inputs.length===2)return 'cap';
     return null;
   }
-  return {level,dual,structure,snakes,contract,plan,gestureCommand,tension,restoreTurn,pairing,join,curve};
+  return {level,dual,structure,snakes,contract,plan,extrema,gestureCommand,tension,restoreTurn,pairing,join,curve};
 })(typeof module==='object'?require('./model'):Model,typeof module==='object'?require('./geometry'):Geometry);
 if(typeof module==='object')module.exports=Duals;

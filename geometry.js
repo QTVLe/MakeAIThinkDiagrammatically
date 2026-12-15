@@ -9,7 +9,7 @@ var Geometry = ((M) => {
   const base=(a,b,t)=>({x:mix(a.x,b.x,smooth(t)),y:mix(a.y,b.y,t)});
   function port(d,side,[k,i]) {
     const n=node(d,k),b=d.geometry.nodes[k],out=side==='from';
-    if(boundary(n)||b.apex)return {x:b.x,y:b.y};
+    if(boundary(n)||b.apex||b.contact)return {x:b.x,y:b.y};
     const count=signature(d,n)[out?'outputs':'inputs'].length;
     const pitch=n.kind==='braid'?b.width:(count<=1?0:(b.width-40)/(count-1));
     return {x:b.x+(i-(count-1)/2)*pitch,y:b.y+(out?1:-1)*b.height/2};
@@ -31,6 +31,24 @@ var Geometry = ((M) => {
     const a=port(d,'from',w.from),b=port(d,'to',w.to);
     if(b.y<=a.y)return 0;
     const box=d.geometry.nodes[n.id],j=side==='to'?p[1]:1-p[1];
+    if(box.contact){
+      // Both halves use the same local tangent. The harmonic mean keeps
+      // the shared tangent within the two measured slopes, including
+      // nearly horizontal passes just next to an extremum.
+      const slope=(wire,end)=>{
+        if(!wire)return 0;
+        const start=port(d,'from',wire.from),endpt=port(d,'to',wire.to);
+        if(start.y>=endpt.y)return 0;
+        const bends=d.geometry.wires[wire.id].bends;
+        if(!bends.length)return (endpt.x-start.x)/(endpt.y-start.y);
+        const ps=knots(start,endpt,bends),a=end==='to'?ps[N-1]:ps[0],b=end==='to'?ps[N]:ps[1];
+        return b.y>a.y?(b.x-a.x)/(b.y-a.y):0;
+      };
+      const opposite=side==='to'?'from':'to';
+      const next=d.math.wires.find(t=>t[opposite][0]===n.id&&t[opposite][1]===1-p[1]);
+      const u=slope(w,side),v=slope(next,opposite);
+      return u*v>0?2*u*v/(u+v):0;
+    }
     const v=(j?-1:1)*box.width/box.height;
     const bends=d.geometry.wires[w.id].bends;
     if(bends.length){
@@ -309,7 +327,16 @@ var Geometry = ((M) => {
     }
     for(const n of m.nodes){
       for(const p of M.ports(d,n))if(!used.has(M.portKey(p.side,p.p)))open.push(p);
-      if(n.kind==='braid')for(const i of [0,1])strands.push({id:n.id,ps:strand(d,n,i),i});
+      if(n.kind==='braid'&&g.nodes[n.id].contact){
+        const b=g.nodes[n.id];
+        for(const side of ['from','to']){
+          const pair=[0,1].map(i=>strands.find(s=>s.w&&s.w[side][0]===n.id&&s.w[side][1]===i));
+          if(!pair.every(Boolean))continue;
+          const [l,r]=pair.map(s=>s.ps[side==='from'?1:N-1]);
+          const delta=(r.x-b.x)*Math.abs(l.y-b.y)-(l.x-b.x)*Math.abs(r.y-b.y);
+          if(delta<=1e-8)issue('turn','The two legs have changed sides at this crossing',[n.id,...pair.map(s=>s.id)]);
+        }
+      }else if(n.kind==='braid')for(const i of [0,1])strands.push({id:n.id,ps:strand(d,n,i),i});
     }
     if(open.length)issue('open',`${open.length} open port${open.length===1?'':'s'}`,Array.from(new Set(open.map(p=>p.p[0]))));
     const change=orderChange(d);
@@ -318,10 +345,19 @@ var Geometry = ((M) => {
       if(list.some((k,i)=>i && g.nodes[k].x===g.nodes[list[i-1]].x))issue('alignment','Separate boundary points horizontally',list);
     }
     for(const s of strands)s.extent=extent(s.ps);
-    const inner=m.nodes.filter(n=>!boundary(n)&&!g.nodes[n.id].apex);
-    const ymax=Math.max(...m.inputs.filter(k=>!g.nodes[k].tip).map(k=>g.nodes[k].y)),ymin=Math.min(...m.outputs.filter(k=>!g.nodes[k].tip).map(k=>g.nodes[k].y));
-    if(ymax>=ymin || inner.some(n=>{const r=rect(g.nodes[n.id]);return r.top<=ymax || r.bottom>=ymin;}))
-      issue('boundary','Keep inputs above and outputs below the calculation',[...m.inputs,...m.outputs]);
+    const inner=m.nodes.filter(n=>!boundary(n)&&!g.nodes[n.id].apex&&!g.nodes[n.id].contact);
+    // Endpoints at different heights can slide vertically to a common
+    // boundary whenever that extension is empty. Check the actual column
+    // rather than forcing even a distant end past every process on the page.
+    for(const [ends,sign] of [[m.inputs,-1],[m.outputs,1]]){
+      for(const k of ends){
+        const p=g.nodes[k];if(p.tip)continue;
+        const ray={left:p.x,right:p.x,top:sign<0?-Infinity:p.y+1e-6,bottom:sign<0?p.y-1e-6:Infinity};
+        const obstacle=inner.find(n=>overlap(rect(g.nodes[n.id]),ray))||
+          strands.find(s=>overlap(s.extent,ray)&&s.ps.some((q,i)=>i&&segmentInRect(s.ps[i-1],q,ray)));
+        if(obstacle)issue('boundary',sign<0?'A strand or box sits above this input':'A strand or box sits below this output',[k,obstacle.id]);
+      }
+    }
     for(let i=0;i<inner.length;i++){
       const a=inner[i],r=rect(g.nodes[a.id],-0.1);
       for(const b of inner.slice(i+1))if(overlap(r,rect(g.nodes[b.id])))issue('collision','Overlapping diagram elements',[a.id,b.id]);
@@ -338,7 +374,7 @@ var Geometry = ((M) => {
       for(const h of crossPoints(a.ps,b.ps)) {
         if(a.w&&b.w&&['from','to'].some(side=>{
           const k=a.w[side][0],p=g.nodes[k];
-          return p.apex&&b.w[side][0]===k&&dist(h,p)<1e-6;
+          return (p.apex&&b.w[side][0]===k||p.contact&&(b.w.to[0]===k||b.w.from[0]===k))&&dist(h,p)<1e-6;
         }))continue;
         if(a.w && b.i!=null) {
           const isPort=(h.t<1e-6 && a.w.from[0]===b.id && 1-a.w.from[1]===b.i) ||
@@ -351,6 +387,32 @@ var Geometry = ((M) => {
     }
     const status=issues.some(i=>i.code==='type')?'Ill-typed':open.length?'Incomplete':issues.length?'Exploratory':'Well typed';
     return {status,issues,hits,badWires,open};
+  }
+  // Record a transverse crossing at the actual point of contact. Four
+  // half-wires meet there. Their port indices encode which line passes
+  // over, even for identically coloured strands. The material samples on
+  // either side still belong to those strands.
+  function contact(d,h,sign,fresh=M.id){
+    ensure(h?.convertible&&[1,-1].includes(sign),'Choose one crossing and its sign.');
+    const lines=[[h.a,h.t],[h.b,h.s]].map(([id,f])=>{
+      const w=M.wire(d,id),ps=points(d,w),j=clamp(Math.floor(f*N),0,N-1);
+      ensure(!retrace(ps).first&&f>1e-5&&f<1-1e-5,'Separate the turn from this crossing.');
+      return {w,ps,f,dx:ps[j+1].x-ps[j].x,dy:ps[j+1].y-ps[j].y};
+    });
+    const [a,b]=lines,cross=a.dx*b.dy-a.dy*b.dx;
+    ensure(Math.abs(cross)>1e-8,'These two paths touch without a clear transverse crossing.');
+    if(cross<0)lines.reverse();
+    const k=fresh('beta'),p={x:h.x,y:h.y};
+    const commands=[{type:'remove',ids:[h.a,h.b]},
+      {type:'add',kind:'braid',id:k,...p,width:38,height:32,contact:true,sign,
+        types:lines.map(({w})=>portType(d,'from',w.from))}];
+    lines.forEach(({w,ps,f},i)=>{
+      const before=ps.filter((q,j)=>j/N<f&&q.y<p.y),after=ps.filter((q,j)=>j/N>f&&q.y>p.y);
+      ensure(before.length&&after.length,'Move the crossing off the end of the wire.');
+      commands.push({type:'connect',id:w.id,from:w.from,to:[k,i],bends:fitted([...before,p])},
+        {type:'connect',id:fresh('link'),from:[k,1-i],to:w.to,bends:fitted([p,...after])});
+    });
+    return commands;
   }
   // Promote two crossing segments only on explicit request. Retain exterior bends.
   function promote(d,h,sign,maxRadius=52) {
@@ -384,6 +446,6 @@ var Geometry = ((M) => {
     });
     return commands;
   }
-  return {port,points,knots,strand,cubic,resample,fitted,offsets,path,simple,nearest,pull,retrace,ease,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,order,orderChange};
+  return {port,points,knots,strand,cubic,resample,fitted,offsets,path,simple,nearest,pull,retrace,ease,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,contact,order,orderChange};
 })(typeof module==='object'?require('./model.js'):Model);
 if(typeof module==='object')module.exports=Geometry;

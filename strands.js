@@ -317,6 +317,40 @@ var Strands=((M,G,Editing,Rules)=>{
   // Rank repairs by the actual diagnostic result. Offer only plans that
   // improve the drawing and retain its mathematical data, unless the change
   // (a source gap, inserted port or marked crossing) is named explicitly.
+  // Early pen builds drew a second boundary-to-boundary wire on top of
+  // an existing end. Only offer to join a unique, typed, overlapping pair.
+  // The complete preview replaces that extra wire in one undoable edit.
+  function continuedStroke(d,focus=[]){
+    const candidates=[],duals=typeof module==='object'?require('./duals'):Duals;
+    for(const w of d.math.wires){
+      if(focus.length&&!focus.includes(w.id))continue;
+      if(![w.from,w.to].every(([k])=>boundary(node(d,k))))continue;
+      const ps=G.points(d,w);
+      if(!G.retrace(ps).first||portType(d,'from',w.from)!==portType(d,'to',w.to))continue;
+      for(const cap of [false,true]){
+        const old=node(d,(cap?w.to:w.from)[0]),geo=d.geometry.nodes;
+        const near=d.math[old.kind+'s'].filter(k=>k!==old.id&&G.dist(geo[k],geo[old.id])<=16);
+        if(near.length!==1||node(d,near[0]).object!==old.object)continue;
+        const src=movingEnd(d,near[0]),owner=src&&node(d,src.peer[0]);
+        if(owner?.kind!=='box'||!signature(d,owner).bend)continue;
+        const path=cap?[...ps].reverse():ps,end=path.at(-1);
+        const remove=add('remove',{ids:[w.from[0],w.to[0]]});
+        try{
+          const clean=M.completeRow(M.apply(d,remove));
+          if(Rules.sound(clean).status!=='derived')continue;
+          const command=duals.gestureCommand(clean,{type:'bend_wire',wire:src.w.id,mode:cap?'cap':'cup',
+            side:end.x>path[0].x?'right':'left',tipX:end.x,tipY:end.y,stroke:path.map(({x,y})=>({x,y}))});
+          if(command.around!=='over')continue;
+          const plan=duals.plan(clean,command);
+          if(Rules.sound(plan.after).status!=='derived')continue;
+          const commands=[remove,...plan.commands];
+          if(!same(M.apply(d,commands),plan.after))continue;
+          candidates.push({...plan,commands,original:old.object,wire:w.id});
+        }catch{/* Never guess across a type mismatch or missing anchor. */}
+      }
+    }
+    return candidates.length===1?candidates[0]:null;
+  }
   function repair(d,ids=[]){
     const report=G.inspect(d),options=[];
     const focus=ids.length?ids:report.issues.flatMap(i=>i.ids);
@@ -383,7 +417,7 @@ var Strands=((M,G,Editing,Rules)=>{
     }
     return result;
   }
-  return {movingEnd,dock,along,portTail,over,carry,crossing,repair,gaps,variant};
+  return {movingEnd,dock,along,portTail,over,carry,crossing,repair,continuedStroke,gaps,variant};
 })(typeof module==='object'?require('./model'):Model,typeof module==='object'?require('./geometry'):Geometry,
   typeof module==='object'?require('./editing'):Editing,typeof module==='object'?require('./rules'):Rules);
 if(typeof module==='object')module.exports=Strands;

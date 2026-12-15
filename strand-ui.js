@@ -165,6 +165,9 @@ var StrandUI=(()=>{
   }
   function suggestion(d){
     if(preview||!report.issues.some(i=>!['open','type'].includes(i.code)))return '';
+    const joined=Strands.continuedStroke(d);
+    if(joined)return '<div class="repairPlan"><b>Continue the loose end</b><p>An extra stroke starts on the same dot. Preview the turn and choose which strand passes over.</p>'+
+      btn('resumeStroke','check','Preview turn','','outline full')+'</div>';
     const plan=Strands.repair(d);
     if(!plan)return '';
     return '<div class="repairPlan"><b>Repair available</b><p>'+esc(plan.title)+'. The ordered connections and crossing signs stay the same.</p>'+
@@ -202,9 +205,35 @@ var StrandUI=(()=>{
     if(G.retrace(G.points(d,w)).first)return 'This strand doubles back between its ports. Preview a repair to relax the kink. Pull an end around to create a typed turn.';
     return 'Review the proposed path. Removing hand-drawn bends leaves both ports where they are.';
   }
+  function chooseTurn(plan,repair=false){
+    const revision=s.revision,d=s.doc,braid=plan.keys.find(k=>M.node(plan.after,k)?.kind==='braid');
+    M.ensure(braid,'Select one signed crossing.');
+    const flip={type:'flip',id:braid},under=M.apply(plan.after,flip);
+    const before=M.label(d,plan.original),after=M.label(plan.after,plan.other);
+    const alt=repair?[...plan.commands,flip]:[{...plan.commands[0],around:'under'}];
+    let over=true;
+    theoremUI.expected=revision;
+    const explanation=repair?'The dotted stroke starts on another end of the same type. Continue that end and remove the duplicate.':'Choose which strand passes over at this turn.';
+    modal('Continue '+before+' to '+after+'?', '<div class="crossFix"><p>'+esc(explanation)+'</p>'+
+      '<div class="compareRule"><div><h3>Current</h3>'+theoryThumb(d)+'</div><div><h3>Preview</h3><div id="strokePreview"></div></div></div>'+
+      '<div class="fixModes"><button type="button" data-pass="over">New stroke over</button><button type="button" data-pass="under">New stroke under</button></div>'+
+      '<p>Construction · One turn and one signed crossing. Undo restores both ends.</p></div>',()=>{
+        M.ensure(s.revision===revision&&!preview,'The diagram changed. Review this turn again.');
+        return edit(over?plan.commands:alt,plan.keys);
+      },'Apply turn');
+    dialog.classList.add('rulePreview');
+    function draw(){
+      $('#strokePreview').innerHTML=theoryThumb(over?plan.after:under);
+      for(const b of $$('[data-pass]'))b.setAttribute('aria-pressed',String(over===(b.dataset.pass==='over')));
+    }
+    for(const b of $$('[data-pass]'))b.onclick=()=>{over=b.dataset.pass==='over';draw();};
+    draw();
+  }
   function wireHelp(id){
     const d=s.doc,w=M.wire(d,id);
     if(!w||preview)return;
+    const joined=Strands.continuedStroke(d,[id]);
+    if(joined)return chooseTurn(joined,true);
     const problem=report.issues.find(i=>i.ids.includes(id));
     if(problem?.code==='type'){
       select([id]);if(drawer!=='status')toggleDrawer('status');fit([id]);return;
@@ -221,6 +250,8 @@ var StrandUI=(()=>{
   function crossingRepair(h){
     if(preview)return;
     const d=s.doc,revision=s.revision,ids=[h.a,h.b];
+    const joined=Strands.continuedStroke(d,ids);
+    if(joined)return chooseTurn(joined,true);
     const matches=report.hits.filter(p=>ids.includes(p.a)&&ids.includes(p.b));
     const count=matches.length,plural=count!==1,remedy=Strands.repair(d,ids);
     let plan=null,problem='',mode='braid',points=matches;
@@ -343,21 +374,32 @@ var StrandUI=(()=>{
     let mode='snake',x=g.p.x,soft=null,trial,preferred;
     if(!src){
       const dx=q.x-g.p.x,dy=q.y-g.p.y;
-      const ps=G.knots(a,b,G.pull(g.ps,g.t,dx,dy)),{first,back}=G.retrace(ps);
+      const trace=G.pull(g.ps,g.t,dx,dy),ps=G.knots(a,b,trace),{first,back}=G.retrace(ps);
       if(!first)return null;
       if(b.y>a.y){
-        const commands=[{type:'reshape',id:w.id,bends:G.ease(ps)}];
+        const commands=[{type:'reshape',id:w.id,bends:G.ease(ps,.002)}];
         soft={commands,after:M.apply(d,commands),keys:[w.id],title:'Kept the strand flowing between its ports'};
       }
       // Allow a slight tremor or a nearly horizontal hand pull without
       // introducing a categorical operation at the first flat sample.
-      if(back*view.z<8)return soft;
+      if(back*view.z<1.8)return soft;
       const near=dy>0?'from':'to',opposite=near==='from'?'to':'from';
       const n=M.node(d,w[opposite][0]);
       const leg=n?.kind==='box'&&M.signature(d,n).bend;
       const freeEnd=Strands.movingEnd(d,w[near][0]);
-      if(freeEnd&&(leg||(dy>0?g.t<.18:g.t>.82))&&Math.abs(dx)*view.z>12)src=freeEnd;
-      else if(!freeEnd&&M.boundary(n))preferred=w[near][1]===0?'left':'right';
+      if(freeEnd&&(leg||(dy>0?g.t<.18:g.t>.82))&&Math.abs(dx)*view.z>12&&back*view.z>=8)src=freeEnd;
+      else{
+        const {high,low}=Duals.extrema(ps),side=ps[low].x<ps[high].x?'left':'right';
+        const cmd={type:'bend_wire',mode:'snake',wire:w.id,side,trace};
+        try{
+          const plan=Duals.plan(d,cmd);
+          if(Rules.sound(plan.after).status==='derived'){
+            return {...plan,turn:false,commands:[cmd],pos:q,hint:'Release to keep this fold'};
+          }
+        }catch{/* Keep the local curve when there is no drawable pair of turns. */}
+        if(soft&&!G.inspect(soft.after).issues.length)return soft;
+        return {blocked:true,pos:q,title:'Pull a little farther sideways',detail:'Separate the two legs of this fold or hold Alt for a free sketch.'};
+      }
     }
     if(src){
       const cap=src.side==='to',root=cap?a:b;
@@ -423,6 +465,10 @@ var StrandUI=(()=>{
       if(n?.kind==='box')edit({type:'curve',id:n.generator,curve:!Duals.curve(s.doc,n)});
     };
     actions.repairNow=()=>repair();
+    actions.resumeStroke=()=>{
+      const joined=Strands.continuedStroke(s.doc);
+      if(joined)chooseTurn(joined,true);
+    };
     actions.helpStrand=()=>wireHelp(selected[0]);
     actions.repairGap=()=>{
       const n=loneState(s.doc),gaps=n&&Strands.gaps(s.doc,n.id);
@@ -430,7 +476,7 @@ var StrandUI=(()=>{
     };
     actions.repairType=b=>fixMismatch(+b.dataset.index);
   }
-  return {bind,objectTools,track,turnTarget,join,automatic,commit,drop,tile,halo,options,suggestion,gapHint,repair,explain,wireHelp,crossingRepair,settings};
+  return {bind,objectTools,track,turnTarget,join,automatic,commit,drop,tile,halo,options,suggestion,gapHint,repair,explain,wireHelp,chooseTurn,crossingRepair,settings};
 })();
 
 // Hit the mathematical pieces under the visible ink. Transparent backing
@@ -448,6 +494,7 @@ const Eraser=(()=>{
       const p=d.geometry.nodes[n.id];
       if(M.boundary(n))continue;
       if(n.kind==='braid'){
+        if(p.contact){items.push({id:n.id,box:G.rect({...p,width:9,height:9})});continue;}
         for(const i of [0,1])path(n.id,G.strand(d,n,i));
         continue;
       }

@@ -228,9 +228,12 @@ var Pen=(()=>{
           const join=nearest(d,end,cap?'input':'output',a.w.id);
           if(!join&&span*view.z>=14&&returns>13){
             const c=Duals.gestureCommand(d,{type:'bend_wire',mode:cap?'cap':'cup',wire:a.w.id,side:end.x<g.p.x?'left':'right',span,
-              apex:height*y,tipX:end.x,tipY:end.y,stroke:ps.map(({x,y})=>({x,y}))},StrandUI.settings.over);
+              apex:height*y,tipX:end.x,tipY:end.y,stroke:ps.map(({x,y})=>({x,y}))},true);
             const bend=Duals.plan(d,c);Rules.apply(d,c);
             plan={commands:[c],keys:bend.keys,turn:true,title:bend.title};
+            if(c.around==='over'&&!StrandUI.settings.over){
+              StrandUI.chooseTurn({...bend,commands:[c],original:a.object});return false;
+            }
           }
         }
       }
