@@ -19,7 +19,10 @@ FIRST OPEN
 
 DRAW
 Choose the pen and a color. Draw down the page, draw a U to turn, or draw a
-closed outline for a box. Fingers pan and pinch. Switch to the arrow to reshape.
+closed outline for a box. Draw a U between neighboring dual outputs to join
+them, or an upside-down U between dual inputs in the opposite order. Tap
+Undo on the confirmation to restore both ends. Fingers pan and pinch.
+Switch to the arrow to reshape.
 Tap the status at the bottom to inspect the expression and any checked proof.
 
 SAVE

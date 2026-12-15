@@ -28,15 +28,20 @@ function axiomNotice(event){
   const panel=$('#message');
   if(panel.querySelector('.undoApplied'))message('');
   if(event.actor!=='human'||event.action!=='edit'||!event.axiom)return;
-  const revision=event.revision;
+  undoNotice(event.axiom.name,event.revision,event.axiom.adjoint?'Dagger of user axiom':'User axiom');
+}
+function undoNotice(text,revision,category){
+  const panel=$('#message');
   message('',0);
   const label=document.createElement('span'),undo=document.createElement('button');
-  const badge=document.createElement('small');badge.textContent='User axiom';
-  label.append(badge,' '+event.axiom.name);label.title=event.axiom.name;
+  if(category){
+    const badge=document.createElement('small');badge.textContent=category;label.append(badge);
+  }
+  label.append(text);label.title=text;
   undo.type='button';undo.className='undoApplied';undo.textContent='Undo';
   undo.onclick=()=>{
     message('');
-    if(s.revision!==revision||preview||live?.pending)return message('The board changed. Check History before undoing.');
+    if(s.revision!==revision||preview||gesture||live?.pending||live?.run)return message('The board changed. Check History before undoing.');
     actions.undo();
   };
   panel.replaceChildren(label,undo);panel.hidden=false;placeControlDock();
@@ -475,6 +480,8 @@ function setTool(name) {
   stopConnector();
   tool=name;placing=null;
   $('#board').classList.toggle('inking',tool==='ink');
+  $('#paletteHint').textContent=tool==='ink'?'Draw a strand, join compatible ends with a U, or outline a box. Pinch to zoom.':
+    'Drag a strand to a port or another end. Pull over to cross. Set automatic turns and crossings in Canvas preferences.';
   $('#tools [data-act=ink]').setAttribute('aria-pressed',String(tool==='ink'));
   setVisible('#empty',doc().math.nodes.length===0&&tool!=='ink');
   for(const a of ['select','pan','ink'])$(`[data-act=${a}]`).classList.toggle('active',a===tool);

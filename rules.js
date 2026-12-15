@@ -286,6 +286,12 @@ var Rules=((M,G)=>{
       ensure(list.length===1,'Each change of structure or derived operation is a separate construction.');
       return ext.change(d,list[0],{sound});
     }
+    if(list.some(c=>c.type==='join_duals')){
+      ensure(list.length===1,'Join one neighboring pair at a time.');
+      const out=duals.join(d,list[0]).after,check=sound(out);
+      ensure(check.status==='derived',check.reason+' The original ends are unchanged.');
+      return out;
+    }
     if(list.some(c=>c.type==='bend_wire')){
       ensure(list.length===1,'Add one bend at a time.');
       const plan=duals.plan(d,list[0]);
