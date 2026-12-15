@@ -427,7 +427,7 @@ function paste(){
   const {d,nodes,wires}=copyBuffer,offset=(++copyBuffer.count)*40/view.z,commands=[],ids=new Map(),keys=[];
   const add=(n,b)=>{
     const k=M.id();ids.set(n.id,k);keys.push(k);
-    commands.push({type:'add',...n,id:k,x:b.x+offset,y:b.y+offset,width:b.width,height:b.height,...(b.tip?{tip:true}:{}),...(b.apex?{apex:true}:{})});
+    commands.push({type:'add',...n,id:k,x:b.x+offset,y:b.y+offset,width:b.width,height:b.height,...(b.tip?{tip:true}:{}),...(b.apex?{apex:true}:{}),...(b.contact?{contact:true}:{})});
   };
   for(const n of nodes)add(n,d.geometry.nodes[n.id]);
   for(const w of wires){

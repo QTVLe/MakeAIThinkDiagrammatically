@@ -49,9 +49,22 @@ var View=((M,G)=>{
       const ps=G.points(d,w),c=M.color(d,M.portType(d,'from',w.from));
       const path=G.path(ps);
       const bad=report.badWires.has(w.id);
+      let gap='';
+      const under=(side)=>{
+        const [k,i]=w[side];
+        if(!g.nodes[k].contact)return false;
+        const over=M.node(d,k).sign===1?0:1;
+        return i===(side==='from'?over:1-over);
+      };
+      const start=under('from'),end=under('to');
+      if(start||end){
+        const length=ps.slice(1).reduce((s,p,i)=>s+G.dist(ps[i],p),0);
+        const blank=Math.min(12,.46*length);
+        if(length>0)gap='pathLength="'+length+'" stroke-dasharray="'+(length-blank*(Number(start)+Number(end)))+' '+(length+2)+'" stroke-dashoffset="'+(start?-blank:0)+'"';
+      }
       wires.push(`<g class="wire ${sel.has(w.id)?'selected':''}" data-key="${w.id}">
         ${marked.has(w.id)?stroke(path,'#b89aff',21,'opacity=".55"'):''}
-        ${stroke(path,c,15,'class="halo"')}${stroke(path,c,5.5)}
+        ${stroke(path,c,15,'class="halo"')}${stroke(path,c,5.5,gap)}
         ${bad?stroke(path,'#fff6ea',2.4,'stroke-dasharray="4 8"'):''}
         ${stroke(path,'transparent',Math.max(18,16/scale),'class="hit"')}</g>`);
       if(bad){const mid=ps[24];warnings.push(`<g transform="translate(${mid.x},${mid.y})" data-fix-wire="${w.id}" class="strandWarning"><title>Review this strand</title><circle r="10" fill="#c34721" stroke="white" stroke-width="2"/><text text-anchor="middle" y="4" font-size="13" fill="white">!</text></g>`);}
@@ -88,14 +101,14 @@ var View=((M,G)=>{
         const over=n.sign===1?0:1,under=1-over;
         const rail=i=>stroke(curves[i],M.color(d,n.types[i]),5.5);
         body=`<rect x="${-w/2-11}" y="${-h/2-10}" width="${w+22}" height="${h+20}" fill="transparent" stroke="${accent}" stroke-width="1.5" stroke-dasharray="5 5" class="braidBack" rx="15"/>
-          <g transform="translate(${-b.x} ${-b.y})">${rail(under)}${stroke(curves[over],'#fafbfd',18,'class="bridge" pathLength="100" stroke-dasharray="0 32 36 32"')}${rail(over)}</g>
+          ${b.contact?'':'<g transform="translate('+(-b.x)+' '+(-b.y)+')">'+rail(under)+stroke(curves[over],'#fafbfd',18,'class="bridge" pathLength="100" stroke-dasharray="0 32 36 32"')+rail(over)+'</g>'}
           <circle r="25" fill="transparent"/><g class="sign" transform="translate(${w/2+30},0)"><rect x="-21" y="-14" width="42" height="28" rx="14" fill="white" stroke="#d9dfeb"/><text x="0" y="6" text-anchor="middle" font-family="Cambria Math, Georgia, serif" font-style="italic" font-size="20" fill="#42506a">β${n.sign===1?'':'<tspan dy="-8" font-size="12" font-style="normal">−1</tspan>'}</text></g>`;
       }
       nodes.push(`<g transform="translate(${b.x} ${b.y})" data-key="${k}" class="piece ${n.kind} ${isSelected?'selected':''} ${marked.has(k)?'marked':''}">
         ${!M.boundary(n)&&!Duals.curve(d,n)&&marked.has(k)?`<rect x="${-w/2-12}" y="${-h/2-12}" width="${w+24}" height="${h+24}" fill="#efeaff" fill-opacity=".48" stroke="#9061dd" stroke-width="2" rx="18"/>`:''}${body}</g>`);
       for(const a of M.ports(d,n)){
         const p=G.port(d,a.side,a.p),key=M.portKey(a.side,a.p),free=open.has(key),c=M.color(d,a.type);
-        if(b.apex&&!free)continue;
+        if((b.apex||b.contact)&&!free)continue;
         const hide=!free && (M.boundary(n)||n.kind==='braid'||Duals.curve(d,n)) && !isSelected;
         ports.push(`<g class="port ${n.kind==='box'&&M.signature(d,n).bend&&!free?'curveJoint':''} ${free?'free':''} ${M.tip(d,a.side,a.p)?'magnetic':''} ${hide?'quiet':''}" data-port="${key}" data-owner="${k}" transform="translate(${p.x},${p.y})">
           <title>${escape(M.label(d,a.type))} · ${free?'Tap or drag to connect':M.boundary(n)?'Drag to move':'Drag to reconnect'}</title>

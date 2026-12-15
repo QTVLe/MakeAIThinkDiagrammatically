@@ -288,7 +288,8 @@ function statusBody(d){
     order:'This old snapshot uses a different endpoint list. Restore the frame to choose the order to keep.',
     collision:'Move the overlapping pieces apart or try a layered layout.',
     intersection:'Choose a signed braid explicitly, or move the curves apart.',
-    boundary:'Move all inputs above the boxes and all outputs below them.'
+    boundary:'Move the marked end past the obstruction or sideways into a clear column.',
+    turn:'Pull the two legs apart horizontally, one on either side of the bend.'
   };
   let body=`<h3>Ordered boundary</h3><div class="sig">${ts(m.inputs)} → ${ts(m.outputs)}</div>`;
   const source=loneState(d);
