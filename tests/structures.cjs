@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {startBrowser,delay}=require('./browser.cjs');
 (async()=>{
-  const b=await startBrowser(undefined,1366,868);
+  const b=await startBrowser(process.argv[2],1366,868);
   const {click,evaluate:ev,waitFor,key,drag,world,screenshot,resize}=b;
   const tap=async sel=>{
     await ev('document.querySelector('+JSON.stringify(sel)+')?.scrollIntoView({block:"nearest"})');

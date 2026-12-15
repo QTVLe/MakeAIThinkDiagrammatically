@@ -303,8 +303,8 @@ var Verification=((K)=>{
       insist(same(r.left.inputs,r.right.inputs)&&same(r.left.outputs,r.right.outputs),'Equation has different boundaries.');
     }
   }
-  function against(proof,d){
-    const result=K.check(proof);
+  function against(proof,d,step){
+    const result=step===undefined?K.check(proof):K.explain(proof,step);
     if(!result.valid)return result;
     try{
       const {signature:sig,term}=read(d);

@@ -1,0 +1,65 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {spawnSync}=require('node:child_process');
+const {startBrowser,delay,runDir,root}=require('./browser.cjs'),{launch}=require('../server.cjs');
+const {client}=require('./collaboration.cjs'),{audit}=require('./contrast.cjs');
+const K=require('../kernel'),C=require('../recording');
+(async()=>{
+  fs.mkdirSync(runDir,{recursive:true});
+  const dir=fs.mkdtempSync(path.join(runDir,'detail-')),app=await launch({port:0,folder:dir});
+  const cli=client(path.basename(dir)),b=await startBrowser(app.base+'/',1210,900);
+  const {click,key,waitFor,evaluate:ev,screenshot,resize}=b;
+  const tap=async sel=>{
+    await waitFor('!!document.querySelector('+JSON.stringify(sel)+')');
+    await ev('document.querySelector('+JSON.stringify(sel)+').scrollIntoView({block:"center"})');
+    await delay(100);await click(sel);
+  };
+  const save=(name,value)=>{const file=path.join(dir,name+'.json');fs.writeFileSync(file,JSON.stringify(value));return file;};
+  try{
+    await cli.init();await waitFor('live?.ready');
+    const events=C.unpack(require('../examples/Six-projectors.weave-recording.json'));
+    const end=events.at(-1).after,proof=C.chain(events,end).proof;
+    const artifact=save('proof',proof),board=save('end',end);
+    await b.openJSON(board);await waitFor('s.revision===1&&!live.pending&&!Motion.active');
+    await b.openJSON(artifact);await waitFor('dialog.open&&!!$("#exportCertificate")');
+    await tap('[data-inference="3"]');await waitFor('!!$("#stepNext")');
+    await delay(180);
+    assert.equal(await ev('$$(".proofTrace li").length'),5);
+    assert.equal(await ev('$$("#proofInference .diagramThumb").length'),2);
+    assert.match(await ev('$("#proofInference").innerText'),/Step 3 of 5/);
+    assert.match(await ev('$("#proofInference").innerText'),/On the right\s*Y/);
+    assert.deepEqual(await ev('('+audit.toString()+')(dialog)'),[]);
+    await screenshot('proof-step');
+    const req=step=>cli.call('check_proof',{revision:1,proof,step});
+    const byCLI=(...args)=>spawnSync(process.execPath,['verify.cjs',artifact,...args],{encoding:'utf8',cwd:root,windowsHide:true});
+    const output=byCLI('--against',board,'--step','3');
+    assert.equal(output.status,0);assert.deepEqual(JSON.parse(output.stdout).detail,K.explain(proof,3).detail);
+    assert.deepEqual(JSON.parse(byCLI('--step','3').stdout).detail,JSON.parse(output.stdout).detail);
+    assert.equal(byCLI('--step','0').status,1);assert.equal(byCLI('--step','6').status,1);
+    const read=await req(3);assert.equal(read.appliesToDrawing,true);
+    assert.deepEqual(read.audit.detail,JSON.parse(output.stdout).detail);
+    assert.equal((await req(6)).audit.valid,false);
+    await tap('#stepPrev');assert.match(await ev('$("#proofInference").innerText'),/Step 2 of 5/);
+    await tap('#stepNext');await tap('#stepNext');
+    assert.match(await ev('$("#proofInference").innerText'),/Step 4 of 5/);
+    await resize(390,805);await delay(150);
+    await tap('#stepNext');assert.equal(await ev('$("#stepNext").disabled'),true);
+    assert.ok(await ev('dialog.scrollWidth<=dialog.clientWidth+1'));
+    await tap('#proofInference summary');
+    assert.ok(await ev('$$("#proofInference .proofTerm").length>=4'));
+    await screenshot('proof-step-compact');
+    await key('Escape');await waitFor('!dialog.open');
+    const fake=structuredClone(proof);fake.end.steps.pop();
+    const invalid=await cli.call('check_proof',{revision:1,proof:fake,step:1});
+    assert.equal(invalid.audit.valid,false);assert.equal(invalid.audit.detail,undefined);
+    await b.openJSON(save('wrong-conclusion',fake));await waitFor('dialog.open&&dialog.innerText.includes("Certificate rejected")');
+    assert.equal(await ev('!!$("#proofInference")'),false);
+    assert.equal(await ev('s.revision'),1);
+    assert.deepEqual(await ev('s.doc'),end);
+    assert.deepEqual(b.errors,[]);
+    console.log('PASS Five-step proof. Browser, CLI and stdio requested the same local equation in context. Both navigation directions, narrow screen and a forged final term checked.');
+  }catch(e){
+    console.error(e.message.slice(0,650),e.stack?.split('\n').slice(-4),b.errors,await ev('({r:s.revision,notice:$("#message").textContent,dialog:dialog.open&&dialog.innerText.slice(-350)})'));
+    await screenshot('detail-error');process.exitCode=1;
+  }finally{cli.close();await b.close();await app.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

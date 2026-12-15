@@ -161,6 +161,8 @@ var Kernel = (() => {
     return t;
   }
   const parallel=(a,b)=>eq(a.inputs,b.inputs)&&eq(a.outputs,b.outputs);
+  const sameSteps=(a,b)=>a.steps.length===b.steps.length&&a.steps.every((v,i)=>
+    v.at===b.steps[i].at&&value(v)===value(b.steps[i]));
   // An insertion sort by tensor interchange. If b is wholly to a's left,
   // do b first and shift a by the change in width. A source can also move
   // up on the right, adjusting its own cut across a. Never pass a source
@@ -447,9 +449,13 @@ var Kernel = (() => {
       prime:p,left,right,values:proof.values,verified,assumptions:[...axioms.keys()],
       reason:'In the one-object scalar category over F'+p+' the two sides evaluate to '+left+' and '+right+'. All '+axioms.size+' declared equations hold.'};
   }
-  function check(proof) {
-    let position=0;
+  // An optional one-based focus exposes the reconstructed inference only
+  // after the entire derivation, including its conclusion, has checked.
+  function audit(proof,focus) {
+    let position=0,detail;
     try{
+      if(focus!==undefined)insist(proof?.format===version&&count(focus,limit.steps)&&focus>0&&focus<=proof.steps?.length,
+        'Select a step of an equality certificate, counting from one.');
       if(proof?.format===model)return checkModel(proof);
       const negative=proof?.format===separation;
       fields(proof,negative?['format','signature','start','end','invariant']:['format','signature','assumptions','start','steps','end']);
@@ -467,12 +473,13 @@ var Kernel = (() => {
       let current=start,work=0;
       for(const item of list(proof.steps,limit.steps)){
         position++;
-        const w=item.rule;
+        const w=item.rule,prior=current;
         if(w.law==='artin'||w.law==='interchange'){
           fields(item,['rule','result']);fields(w,['law']);
           const result=typed(env,item.result);
           if(w.law==='interchange')insist(identical(env,current,result),'The two terms do not agree by interchange.');
           else insist(decide(env,current,result).status==='equal','Artin comparison failed.');
+          if(position===focus)detail={step:position,law:w.law,before:prior,after:result};
           current=result;
         }else{
           fields(item,['rule','prefix','suffix','offset','reverse']);
@@ -484,6 +491,12 @@ var Kernel = (() => {
           const [from,to]=pair.map(t=>embed(env,start.inputs,prefix,offset,t,suffix));
           insist(identical(env,from,current),'This law does not match the previous term in this context.');
           insist(parallel(from,to),'Replacement changed the external boundary.');
+          if(position===focus){
+            const here=run(env,start.inputs,prefix),left=here.slice(0,offset),right=here.slice(offset+pair[0].inputs.length);
+            detail={step:position,law:w.law,before:prior,after:to,
+              local:{before:pair[0],after:pair[1]},context:{prefix,left,right,suffix,offset},
+              ...(!sameSteps(prior,from)?{reordered:from}:{})};
+          }
           if(w.law==='axiom')used.add(w.id);
           current=to;
         }
@@ -493,11 +506,14 @@ var Kernel = (() => {
       }
       insist(identical(env,current,end),'Final term differs from the claimed conclusion.');
       insist(used.size===axioms.size,'The assumption list includes an unused equation.');
-      return {valid:true,status:'equal',category,scope:used.size?'conditional':'free',assumptions:[...used],trace};
+      if(detail&&focus===position&&!sameSteps(current,end))detail.conclusion=end;
+      return {valid:true,status:'equal',category,scope:used.size?'conditional':'free',assumptions:[...used],trace,...(detail?{detail}:{})};
     }catch(e){
       return {valid:false,status:'unknown',step:position,reason:e.message};
     }
   }
+  const check=proof=>audit(proof);
+  const explain=(proof,step)=>audit(proof,step===undefined?null:step);
   function compare(sig,start,end) {
     try{
       const env=signature(sig),d=decide(env,start,end);
@@ -510,6 +526,6 @@ var Kernel = (() => {
       return {...d,scope:'free',proof};
     }catch(e){return {status:'unknown',reason:e.message};}
   }
-  return Object.freeze({version,separation,model,limit,check,compare,signature,typed,schedule,normal,identical,structures,defaults,describe,adjoint,structural});
+  return Object.freeze({version,separation,model,limit,check,explain,compare,signature,typed,schedule,normal,identical,structures,defaults,describe,adjoint,structural});
 })();
 if(typeof module==='object')module.exports=Kernel;
