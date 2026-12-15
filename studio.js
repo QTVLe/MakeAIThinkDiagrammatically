@@ -349,6 +349,7 @@ function openQuick(point=null){
   addAction('proof','Inspect proof or export certificate','K','check');
   addAction('theory','Theory and rules','T','book');
   addAction('equations','Find equations here','E','book');
+  addAction('erase','Eraser','Shift + E','delete');
   for(const r of d.theory?.rules||[])add(r.name,'User axiom',icon('book'),()=>equationFinder(r.name));
   addAction('examples','Example theories','Explore','book');
   addAction('sketchbook','Sketchbook','B','open');

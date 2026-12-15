@@ -18,6 +18,8 @@ html[data-theme=dark] dialog::backdrop{background:#060b15a0;backdrop-filter:blur
 html[data-theme=dark] :is(.float,dialog){box-shadow:var(--shadow)}
 html[data-theme=dark] button:hover:not(:disabled){background-color:var(--hover);color:white}
 html[data-theme=dark] :is(button.primary,#tools button.active,button.primary:hover:not(:disabled)){background:var(--accent);color:#fff}
+html[data-theme=dark] header #share{background:#203b64;color:#dceaff}
+html[data-theme=dark] header #share:hover{background:#2b4d7b;color:#fff}
 html[data-theme=dark] :is(#history,#save,#share,#theory,.crossings .tile,.field,dialog label,.tag,.sig,.hint,small,.record,.guide,.proposal h3,.orderPort,.formula,.menuItem,.issueItem,.row,.proofTerm small,.proofTrace small,.compareRule small,.playState,.meta){color:var(--quiet)}
 html[data-theme=dark] :is(#ai,#ai.active,#review,.proposal,.agentNote,.advicePanel,.advicePanel button,.theoryInfo,.pastBasis,.proofPremise,.proofNotice.condition,.certificateCard.condition,.basisBadge,.meta .axiom,.proposalCounts .axiom){
   background:#2c2946;color:#d6c6ff;border-color:#514779
