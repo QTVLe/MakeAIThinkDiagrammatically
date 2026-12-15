@@ -324,6 +324,7 @@ function selectionActions(){
   const aligns=[['alignX','Align in a column'],['alignY','Align in a row'],['spreadX','Space horizontally'],['spreadY','Space vertically']];
   modal('Selection',`<p>${selected.length} selected · ${nodes.length} pieces · ${selected.length-nodes.length} wires</p>
     ${w?opt('insertPicker','plus','Insert a morphism…'):''}
+    ${w||selected.length===1&&Strands.movingEnd(d,selected[0])?opt('bend','wire','Bend options…'):''}
     ${nodes.length===1&&selected.length===1&&nodes[0].kind==='box'&&!M.signature(d,nodes[0]).inputs.length?opt('positionSource','layout','Set tensor position…'):''}
     ${d.theory?.rules.length&&!theoremUI.draft?opt('equations','book','Find equations here…'):''}
     ${opt('fitSelection','fit','Zoom to selection')}${opt('captureSelected','book','Use as left side…')}

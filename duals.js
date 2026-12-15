@@ -120,6 +120,117 @@ var Duals=((M,G)=>{
     }
     return moves;
   }
+  // Walk the unbranched, oriented component. The same end can be
+  // folded past its neighbor repeatedly. A full rotation uses one
+  // EXPLICIT braid, never a pivotal identification or an invisible twist.
+  function pathEnds(d,start){
+    let w=start.w,k=start.id,side=start.side;
+    const ids=new Set([k]);
+    for(let j=0;j<=d.math.wires.length;j++){
+      if(!w)return null;
+      const other=side==='from'?'to':'from';
+      const [id,i]=w[other],n=node(d,id);
+      ids.add(id);
+      if(M.boundary(n))return {ids,n};
+      if(isTurn(d,n))side=other;
+      else if(n.kind!=='braid')return null;
+      w=connected(d,id,side,1-i);
+    }
+    return null;
+  }
+  function gestureCommand(d,c,over=true){
+    if(c.mode==='snake')return c;
+    const cap=c.mode==='cap',edge=cap?'to':'from',root=cap?'from':'to';
+    const w=wire(d,c.wire),[k,i]=w[root];
+    if(isTurn(d,node(d,k))!==(cap?'cup':'cap')||c.side!==(i?'left':'right'))return c;
+    const path=pathEnds(d,{id:w[edge][0],side:edge,w});
+    if(!path)return c;
+    const crosses=path.n.kind===node(d,w[edge][0]).kind;
+    if(crosses&&!over)return c;
+    return {...c,around:crosses?'over':'outside'};
+  }
+  function roll(d,c,w,object,fresh){
+    const cap=c.mode==='cap',sign=c.side==='right'?1:-1,i=sign===1?0:1;
+    const root=cap?'from':'to',edge=cap?'to':'from';
+    const k=w[root][0],old=node(d,k),end=node(d,w[edge][0]);
+    ensure(isTurn(d,old)===(cap?'cup':'cap')&&w[root][1]===i&&end.kind===(cap?'output':'input'),
+      'Start on the free leg of a structural turn and pull toward the other leg.');
+    const peer=connected(d,k,root,1-i);
+    const component=pathEnds(d,{w,id:end.id,side:edge});
+    ensure(component&&peer,'This rotation needs one uninterrupted strand.');
+    const sibling=component.n,inside=sibling.kind===end.kind;
+    if(inside)ensure(c.around==='over'||c.around==='under','A rotation past the other strand needs an explicit crossing.');
+    else ensure(c.around==='outside','Use an outside bend to continue this strand.');
+    const row=M.sourceRow(d);
+    ensure(row,'Place the existing starts before continuing the turn.');
+    const {commands,other,cup,cap:effect}=structure(d,object,cap?c.side:i?'right':'left',fresh);
+    const newId=fresh('turn'),keys=[newId],geo=d.geometry.nodes;
+    const ySign=cap?-1:1;
+    const fixed=[...component.ids].filter(id=>id!==end.id).map(id=>geo[id]);
+    const add=(x,y,width,height)=>commands.push({type:'add',kind:'box',id:newId,generator:cap?effect:cup,x,y,width,height});
+    const link=(a,b,id=fresh('link'))=>commands.push({type:'connect',id,from:cap?b:a,to:cap?a:b});
+    const loose=(x,y)=>commands.push({type:'add',kind:cap?'input':'output',id:end.id,object:other,x,y});
+    const corner=G.port(d,root,w[root]);
+    if(!inside){
+      // Reach around the outside of the whole component, leaving its
+      // earlier crossings in their original order.
+      const x=sign*Math.max(...fixed.map(p=>p.x*sign+p.width/2+54),sign*corner.x+(c.span||98));
+      const span=Math.abs(x-corner.x),h=G.clamp(span*.33,44,104);
+      const near=Math.max(...fixed.map(p=>p.y*ySign+p.height/2+32));
+      const far=Math.max(...fixed.map(p=>-p.y*ySign+p.height/2+36));
+      commands.push({type:'remove',ids:[end.id]});
+      add((x+corner.x)/2,-ySign*(far+h/2),span+40,h);
+      loose(x,ySign*near);
+      link([newId,i],w[root],w.id);link([newId,1-i],[end.id,0]);
+      if(cap){
+        if(M.sources(d).length){
+          const at=row.findIndex(id=>geo[id].x>x);
+          row.splice(at<0?row.length:at,0,end.id);commands.push({type:'order_sources',order:row});
+        }
+      }else{
+        const enclosed=row.filter(id=>component.ids.has(id)&&id!==end.id);
+        ensure(enclosed.every(id=>isTurn(d,node(d,id))==='cup')&&enclosed.length<=1,
+          'This strand has additional starts. Position the turn explicitly.');
+        for(const id of enclosed)commands.push({type:'position_state',id,side:c.side,wire:w.id});
+        commands.push({type:'order_sources',order:row.filter(id=>!enclosed.includes(id)).map(id=>id===end.id?newId:id)});
+      }
+    }else{
+      const far=G.port(d,edge,peer[edge]),gap=G.clamp((c.span||168)*.46,62,134);
+      const ht=gap*.49,braidHeight=gap*.81;
+      const prior=[...component.ids].filter(id=>id!==end.id&&id!==k).map(id=>geo[id]);
+      const t=Math.max(...prior.map(p=>p.y*ySign+p.height/2))+26;
+      const x=far.x+sign*gap*.5,beta=fresh('beta'),betaY=t+ht+18+braidHeight/2;
+      const oldY=betaY+braidHeight/2+18+ht/2;
+      const type=portType(d,edge,peer[edge]);
+      const over=cap?i:1-i;
+      // The crossing has a designated incident wire even when colors agree.
+      const signB=(over===0?1:-1)*(c.around==='over'?1:-1);
+      const types=over===0?[object,type]:[type,object];
+      keys.push(beta);
+      commands.push({type:'remove',ids:[end.id,peer.id]},
+        {type:'shape_turn',id:k,x,y:oldY*ySign,width:gap+40,height:ht},
+        {type:'add',kind:'braid',id:beta,x,y:betaY*ySign,width:gap,height:braidHeight,sign:signB,types});
+      add(x+sign*gap,ySign*(t+ht/2),gap+40,ht);
+      loose(far.x+sign*2*gap,ySign*(oldY+ht/2+39));
+      link(peer[edge],[beta,i],peer.id);
+      link([newId,i],[beta,1-i],w.id);
+      link([beta,1-i],[k,1-i]);link([beta,i],[k,i]);
+      link([newId,1-i],[end.id,0]);
+      if(cap){
+        const at=row.indexOf(k);
+        ensure(at>=0,'The earlier turn needs a starting position.');
+        row.splice(at+(sign===1?1:0),0,end.id);
+        commands.push({type:'order_sources',order:row});
+      }else{
+        commands.push({type:'position_state',id:newId,side:c.side,wire:peer.id});
+        if(M.sources(d).length)commands.push({type:'order_sources',order:row.filter(id=>id!==end.id)});
+      }
+    }
+    let after=M.apply(d,commands);
+    const pad=clearance(after);if(pad.length){commands.push(...pad);after=M.apply(after,pad);}
+    return {after,commands,keys,other,mode:c.mode,side:c.side,
+      title:label(after,other)+(inside?' · pulled strand '+c.around:' · outside bend')};
+  }
   function plan(d,c){
     const {side,mode}=c;
     ensure(['left','right'].includes(side)&&['cup','cap','snake'].includes(mode),'Choose a bend and side.');
@@ -128,6 +239,11 @@ var Duals=((M,G)=>{
     ensure(object===portType(d,'to',w.to),'Resolve the type mismatch before bending this wire.');
     const sign=side==='right'?1:-1,i=sign===1?0:1;
     const fresh=supply(d);
+    if(c.around!==undefined){
+      ensure(mode!=='snake'&&['over','under','outside'].includes(c.around)&&
+        (c.span===undefined||Number.isFinite(c.span)&&c.span>0&&c.span<=1800),'Choose a rotation side and span.');
+      return roll(d,c,w,object,fresh);
+    }
     const dir=mode==='cup'?(side==='right'?'left':'right'):side;
     const {commands,other,cup,cap}=structure(d,object,dir,fresh);
     const a=G.port(d,'from',w.from),b=G.port(d,'to',w.to);
@@ -308,6 +424,6 @@ var Duals=((M,G)=>{
     if(!def.outputs.length&&def.inputs.length===2)return 'cap';
     return null;
   }
-  return {level,dual,structure,snakes,contract,plan,tension,restoreTurn,pairing,join,curve};
+  return {level,dual,structure,snakes,contract,plan,gestureCommand,tension,restoreTurn,pairing,join,curve};
 })(typeof module==='object'?require('./model'):Model,typeof module==='object'?require('./geometry'):Geometry);
 if(typeof module==='object')module.exports=Duals;
