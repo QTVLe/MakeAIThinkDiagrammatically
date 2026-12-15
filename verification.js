@@ -96,7 +96,7 @@ var Verification=((K)=>{
       }
       insist(!remaining.size&&input===inputs.length,'Incomplete initial row.');
     }else if(sources.length){
-      insist(sources.length===1,'Set the initial row to order these states and scalars.');
+      insist(sources.length===1,'Review the left-to-right order of the starts in the initial row.');
       const v=sources[0],at=v.n.sourceAt;
       if(inputs.length)insist(v.outs.length&&Number.isInteger(at)&&at>=0&&at<=inputs.length,'Choose the input gap of the state.');
       else insist(!Object.hasOwn(v.n,'sourceAt'),'Unexpected gap in an empty domain.');

@@ -66,8 +66,9 @@ var StrandUI=(()=>{
       try{previewBatch(plan.title,plan.detail,plan.commands,plan.keys,'Use new variant',false);}catch(e){message(e.message,4500);}
       return false;
     }
-    const before=s.revision,ok=edit(plan.commands,plan.keys,ms);
+    const before=s.revision,ok=edit(plan.commands,plan.keys,ms,plan.checked);
     if(ok&&plan.turn){if(live?.pending)live.pending.frame=true;else frameChange(s.events.at(-1));}
+    if(plan.flex)return ok;
     if(ok&&live?.pending)live.pending.notice=plan.title;
     else if(ok&&s.revision>before)undoNotice(plan.title,s.revision);
     return ok;
@@ -94,6 +95,51 @@ var StrandUI=(()=>{
       return {...plan,pos};
     }catch(e){return {pos,blocked:true,title:e.message};}
   }
+  function flex(d,g,q){
+    let id=g.key;
+    const dx=q.x-g.p.x,dy=q.y-g.p.y;
+    if(g.kind==='bend'){
+      const w=M.wire(d,id);
+      if(!w||Math.abs(dy)<Math.abs(dx)*.55)return null;
+      const ends=[w.from[0],w.to[0]];
+      if(!ends.every(k=>M.node(d,k)?.kind==='box'&&M.signature(d,M.node(d,k)).bend))return null;
+      id=dy>0?ends[0]:ends[1];
+      g.flexRules??=Rules.find(d,[w.id]).filter(r=>r.rule==='snake');
+    }else if(g.kind!=='move')return null;
+    const arc=Duals.tension(d,id,g.p,dx,dy);
+    if(!arc)return null;
+    const options=(g.flexRules||g.rules||[]).filter(r=>r.rule==='snake'&&r.ids.includes(id)).map(r=>{
+      const peer=r.ids.find(k=>k!==id);
+      return {peer,r,fraction:arc.progress(peer),distance:Math.abs(d.geometry.nodes[peer].x-q.x)};
+    }).sort((a,b)=>a.distance-b.distance);
+    const choice=options[0];
+    if(choice&&choice.fraction>(g.straight?.id===choice.r.id ? .68 : .79)){
+      const r=choice.r;
+      if(g.straight?.id!==r.id){
+        const command={type:'rewrite',id:r.id},out=Rules.apply(d,command);
+        g.straight={id:r.id,commands:[command],keys:[],after:out.document,
+          title:'Straightened · snake identity',checked:true};
+      }
+      return {...g.straight,pos:q,hint:'Release to straighten · snake identity'};
+    }
+    g.straight=null;
+    let plan=arc.pull(1);
+    const safe=p=>!G.inspect(p.after).issues.length;
+    if(!safe(plan)){
+      if(report.issues.length)return null;
+      // Do not let a tight drag push an endpoint backwards or an arc
+      // through a box. Find the last clear point on the same gesture.
+      let lo=0,hi=1;
+      plan=null;
+      for(let i=0;i<7;i++){
+        const mid=(lo+hi)/2,proposed=arc.pull(mid);
+        if(safe(proposed)){plan=proposed;lo=mid;}else hi=mid;
+      }
+      if(!plan)return {blocked:true,title:'This bend has reached its neighbor',detail:'Move the nearby strand, or hold Alt for a free sketch.'};
+    }
+    return {...plan,keys:[id],title:'Shaped turn',flex:true,
+      ...(choice&&choice.fraction>.32?{pos:q,hint:'Keep pulling to straighten'}:{})};
+  }
   function track(g,d,q,free){
     g.dock=null;
     if(free||g.shift||g.kind!=='connect'&&selected.length!==1)return false;
@@ -105,10 +151,10 @@ var StrandUI=(()=>{
       }else if(g.kind==='bend')g.dock=Strands.along(d,M.wire(d,g.key),q,view.z);
       else if(g.kind==='connect')g.dock=Strands.portTail(d,g.fixed,q,view.z,g.oldWire);
     }catch(e){g.dock={blocked:true,title:e.message,pos:q};}
-    if(!g.dock&&settings.turns)g.dock=turn(d,g,q);
+    if(!g.dock&&settings.turns)g.dock=flex(d,g,q)||turn(d,g,q);
     if(!g.dock)return false;
     paint(g.dock.confirm||g.dock.blocked?d:g.dock.after,true);
-    $('#overlay').innerHTML=halo(g.dock);
+    $('#overlay').innerHTML=halo(g.dock.hint?{...g.dock,title:g.dock.hint}:g.dock);
     return true;
   }
   function automatic(g,free){

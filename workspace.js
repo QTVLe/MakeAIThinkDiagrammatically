@@ -138,7 +138,7 @@ function updateContext(){
         const snake=Rules.find(d,[n.id]).find(r=>r.rule==='snake');
         if(snake)html+='<button type="button" data-act="rewrite" data-rule="'+esc(snake.id)+'">Straighten</button>';
       }
-      if(!n.pivot&&needsInitialRow(d)&&!def.inputs.length)html+=btn('initialRow','layout','Initial row');
+      if(!n.pivot&&needsInitialRow(d)&&!def.inputs.length)html+=btn('initialRow','layout','Start order');
       if(n.pivot)html+=btn('positionSource','layout',M.wire(d,n.pivot[0])?'Position':'Repair position','Choose a live strand or initial row');
       if(!n.pivot&&loneState(d)===n)html+=btn('placeState','layout',n.sourceAt===undefined?'Choose gap':'Gap '+(n.sourceAt+1),'Set the position of this state among the inputs');
     }
@@ -180,21 +180,25 @@ function select(keys){
   if(live)live.selection(selected);
   if(['theory','ai','learn'].includes(drawer))renderDrawer();
 }
-function act(action,next=selected,adviceId){
+function act(action,next=selected,adviceId,shown=false){
   if(preview){message('Return to live editing first.');return;}
   try{
     action.revision=s.revision;
-    if(live)return live.send(action,next,adviceId);
+    if(live){
+      const ok=live.send(action,next,adviceId);
+      if(ok&&live.pending&&shown)live.pending.shown=true;
+      return ok;
+    }
     Motion.stop();
     const rev=s.revision;
     J.dispatch(s,action,'human',Rules.apply);
     selected=next;saveLocal();refresh();
-    if(s.revision!==rev)showChange(s.events.at(-1));
+    if(s.revision!==rev)showChange(s.events.at(-1),shown);
     return true;
   }catch(e){message(e.message);refresh();return false;}
 }
-function edit(commands,next=selected,ms=0){
-  return act({type:'edit',commands:Array.isArray(commands)?commands:[commands],duration:ms},next);
+function edit(commands,next=selected,ms=0,shown=false){
+  return act({type:'edit',commands:Array.isArray(commands)?commands:[commands],duration:ms},next,undefined,shown);
 }
 function loadDocument(d){
   M.validate(d);
@@ -887,7 +891,8 @@ function startGesture(e) {
     if(k&&!port&&!snap(d,g.p,start)&&!Strands.portTail(d,start,g.p,view.z,null)){cancel();select([k]);return;}
     g.kind='connect';g.fixed=start;g.finishTap=true;g.key=start.p[0];
   }
-  else if(port && !(M.boundary(M.node(d,k)) && !port.classList.contains('free')) && !g.shift){
+  else if(port && !(M.boundary(M.node(d,k)) && !port.classList.contains('free')) && !g.shift&&
+    !(!e.altKey&&M.node(d,k)?.kind==='box'&&M.signature(d,M.node(d,k)).bend&&!port.classList.contains('free'))){
     const fixed=parsePort(port),old=M.tip(d,fixed.side,fixed.p)?null:d.math.wires.find(w=>M.same(w[fixed.side],fixed.p));
     g.kind='connect';g.oldWire=old;g.key=k;
     const opposite=fixed.side==='to'?'from':'to';
@@ -1004,10 +1009,10 @@ function endGesture(e){
   if(!edited){paint();updateContext();viewport();if(drawer==='theory'||drawer==='learn')renderDrawer();}
   live?.release();live?.selection(selected);
 }
-function showChange(event){
+function showChange(event,shown=false){
   if(!event||preview||gesture)return;
   axiomNotice(event);
-  if(!event.rewrite && !event.axiom && event.actor==='human')return;
+  if(shown||!event.rewrite && !event.axiom && event.actor==='human')return;
   if(event.rewrite?.startsWith('block:') || event.axiom)frameChange(event);
   const ms=event.animation?.duration ?? (event.rewrite?1100:event.axiom?670:440);
   Motion.animate(event,$('#drawing'),()=>{paint();positionMatchPins();},ms);

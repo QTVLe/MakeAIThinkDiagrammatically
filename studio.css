@@ -11,6 +11,10 @@
 .issueCard .issueItem{padding:0;min-height:auto;align-items:center}
 .issueCard .issueItem:hover:not(:disabled){color:#8f4f1a;background:transparent}
 .issueCard p{margin:5px 0}
+body #drawing .port.curveJoint circle{opacity:0}
+body #drawing .port.curveJoint{cursor:grab}
+#rowMap .diagramThumb{height:clamp(132px,27vh,275px);width:100%;margin:8px auto}
+#rowResult details{margin:12px 0}#rowResult summary{font-weight:600;cursor:pointer}
 .strandWarning{cursor:pointer}
 .strandWarning:hover circle{stroke:#ffd99c;stroke-width:3}
 .crossFix .compareRule .diagramThumb{height:clamp(120px,28vh,280px);margin-top:5px}

@@ -92,7 +92,7 @@ var View=((M,G)=>{
       for(const a of M.ports(d,n)){
         const p=G.port(d,a.side,a.p),key=M.portKey(a.side,a.p),free=open.has(key),c=M.color(d,a.type);
         const hide=!free && (M.boundary(n)||n.kind==='braid'||Duals.curve(d,n)) && !isSelected;
-        ports.push(`<g class="port ${free?'free':''} ${M.tip(d,a.side,a.p)?'magnetic':''} ${hide?'quiet':''}" data-port="${key}" data-owner="${k}" transform="translate(${p.x},${p.y})">
+        ports.push(`<g class="port ${n.kind==='box'&&M.signature(d,n).bend&&!free?'curveJoint':''} ${free?'free':''} ${M.tip(d,a.side,a.p)?'magnetic':''} ${hide?'quiet':''}" data-port="${key}" data-owner="${k}" transform="translate(${p.x},${p.y})">
           <title>${escape(M.label(d,a.type))} · ${free?'Tap or drag to connect':M.boundary(n)?'Drag to move':'Drag to reconnect'}</title>
           <circle r="${Math.max(12,10/scale)}" fill="transparent"/><circle class="portHalo" r="11" fill="${c}" opacity="0"/>
           <circle r="${free?6.4:4.8}" fill="${free?'white':c}" stroke="${free?c:'white'}" stroke-width="${free?2.6:1.8}" class="pin"/></g>`);
