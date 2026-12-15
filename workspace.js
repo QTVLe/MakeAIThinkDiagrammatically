@@ -58,7 +58,7 @@ function restoreLocal(){
     if(saved){
       M.validate(saved.doc);
       for(const e of [...saved.past,...saved.future,...saved.events]){M.validate(e.before);M.validate(e.after);}
-      s=saved;
+      s=Recording.restore(saved);
     }
   }catch{message('Could not restore this browser’s last drawing. Use Open to choose a file.');}
   $('#sync').textContent='Local copy';
@@ -102,51 +102,63 @@ function zoom(factor,at=center()){
 function paint(d=doc(),quick=false) {
   if(!quick)report=G.inspect(d);
   $('#drawing').innerHTML=V.draw(d,selected,quick?{...report,hits:[]}:report,playing?[]:[...agent.ids,...(drawer==='theory'?theoremUI.focus:[]),...(lessonStage()?.focus||[])],view.z);
-  if(!quick)updateStatus(d);
-  setVisible('#empty',d.math.nodes.length===0 && !placing);
+  if(!quick)updateStatus(d);else ProofUI.moving(d);
+  setVisible('#empty',d.math.nodes.length===0 && !placing&&tool!=='ink');
 }
 function updateStatus(d) {
   const ok=!report.issues.length,m=d.math,ts=list=>types(d,list.map(k=>M.node(d,k).object));
   const info=ok?`<span class="divider"></span><span class="sig">${ts(m.inputs)} → ${ts(m.outputs)}</span>`:'';
-  const el=$('#status'),source=ok&&loneState(d),need=source&&source.sourceAt===undefined;
+  const source=ok&&loneState(d),need=source&&source.sourceAt===undefined;
   const unclear=source&&!need&&Rules.derive(d).status!=='derived';
-  el.innerHTML=icon(ok&&!need&&!unclear?'check':'issue')+`<span>${need?'Choose state gap':unclear?'Check state gap':report.status}</span>`+info;
-  el.classList.toggle('warn',!ok||!!need||!!unclear);
-  el.title=ok?'Inspect the ordered signature':report.issues.map(i=>i.message).join('\n');
+  ProofUI.badge(d,info,need,unclear);
 }
 function updateContext(){
   positionMatchPins();
   const d=doc(),n=selected.length===1?M.node(d,selected[0]):null;
   let html='';
   if(!selected.length)additive=false;
-  if(connector)html='<span class="tag">Tap another port</span>'+(!M.boundary(M.node(s.doc,connector.p[0]))?btn('oneBoundary','plus','Boundary','Preview a matching boundary'):'')+btn('cancel','close','','Cancel connection (Esc)');
+  if(tool==='ink')html=Pen.bar(d);
+  else if(connector)html='<span class="tag">Tap another port</span>'+(!M.boundary(M.node(s.doc,connector.p[0]))?btn('oneBoundary','plus','Boundary','Preview a matching boundary'):'')+btn('cancel','close','','Cancel connection (Esc)');
   else if(placing)html=`<span class="tag">Place on canvas</span>`+btn('cancel','close','','Cancel placement (Esc)');
   else if(selected.length) {
     if(n?.kind==='braid'){
       html=`<span class="tag">${n.sign===1?'Left over':'Left under'}</span>`+btn('flip','flip','Flip','Flip crossing (X)')+btn('braidTypes','edit','','Edit crossing types');
     }else if(n?.kind==='box'){
-      html=`<span class="tag">${esc(M.label(d,n.generator))}</span>`+btn('editSelected','edit','','Edit generator');
-      if(loneState(d)===n)html+=btn('placeState','layout',n.sourceAt===undefined?'Choose gap':'Gap '+(n.sourceAt+1),'Set the position of this state among the inputs');
+      const def=M.signature(d,n);
+      html=`<span class="tag">${esc(M.label(d,n.generator))}</span>`;
+      if(!def.bend&&!def.op){
+        html+=btn('editSelected','edit','','Edit generator');
+        if(!def.inputs.length&&def.outputs.length===2||def.inputs.length===2&&!def.outputs.length)html+=btn('curve','wire',Duals.curve(d,n)?'As box':'As curve');
+      }else if(def.bend){
+        const snake=Rules.find(d,[n.id]).find(r=>r.rule==='snake');
+        if(snake)html+='<button type="button" data-act="rewrite" data-rule="'+esc(snake.id)+'">Straighten</button>';
+      }
+      if(!n.pivot&&needsInitialRow(d)&&!def.inputs.length)html+=btn('initialRow','layout','Initial row');
+      if(!n.pivot&&loneState(d)===n)html+=btn('placeState','layout',n.sourceAt===undefined?'Choose gap':'Gap '+(n.sourceAt+1),'Set the position of this state among the inputs');
     }
-    else if(n)html=`<span class="tag">${n.kind==='input'?'Input':'Output'} · ${esc(M.label(d,n.object))}</span>`;
+    else if(n)html=`<span class="tag">${esc(M.label(d,n.object))}</span>`+btn('bend','wire','Bend');
     else if(selected.length===1){
       const w=M.wire(d,selected[0]);
       if(d.math.generators.some(g=>Editing.canInsert(d,w,g)))html+=btn('insertPicker','plus','Insert','Insert a matching morphism');
-      html+=btn('smooth','wire','Reset curve');
+      html+=btn('bend','wire','Bend')+btn('smooth','wire','Reset curve');
     }
     else html=`<span class="tag">${selected.length} selected</span>`;
+    const ext=d.math.structure;
+    if(ext&&(ext.pivotal||ext.twist!=='none')&&selected.length===1&&(!n||M.boundary(n)))html+=btn('maps','plus','Maps','Insert twist or pivotal component');
     html+=Lab.selectedOffer(d,selected);
     if(d.theory?.rules.length&&!theoremUI.draft)html+=btn('equations','book','','Find equations here (E)');
     html+=btn('additive','multi','',additive?'Finish adding to selection':'Tap to select multiple pieces',additive?'active':'')+btn('selectionMenu','more','','Selection actions (Enter)')+
       `<span class="divider"></span>`+btn('duplicate','copy','','Duplicate (Ctrl+D)')+btn('delete','delete','','Delete selection','danger');
   }
   $('#context').innerHTML=html;setVisible('#context',!!html && !gesture && !preview);
-  if(html&&!gesture&&!preview)placeControlDock();
+  $('#context').classList.toggle('inkBar',tool==='ink');
+  if(tool==='ink')$('#context').classList.remove('docked');
+  else if(html&&!gesture&&!preview)placeControlDock();
 }
 function refresh(){
   if(connector && connector.revision!==s.revision)stopConnector();
   selected=selected.filter(k=>isKey(doc(),k));
-  document.title=doc().title+' · Weave Lab';
+  document.title=doc().title+' · Weave 3.0';
   $('#title').textContent=doc().title;
   V.palette(doc());
   $('[data-act=undo]').disabled=!s.past.length;
@@ -195,7 +207,7 @@ function toggleDrawer(name){
   renderDrawer();
 }
 function renderDrawer(){
-  AdviceUI.refreshStatus();positionMatchPins();
+  ProofUI.revision();AdviceUI.refreshStatus();positionMatchPins();
   setVisible('#drawer',!!drawer);
   $('[data-act="moves"]').classList.toggle('active',drawer==='moves');
   if(theoremUI.expected!==null && theoremUI.expected!==s.revision && dialog.open && dialog.classList.contains('rulePreview')){
@@ -252,7 +264,8 @@ function fileMenu(){
   const buttons=entries=>entries.map(([a,i,t])=>btn(a,i,t,'','menuItem')).join('');
   const files=[['new','new','New drawing'],['open','open','Open JSON file'],['rename','edit','Rename'],['save','download','Save JSON copy'],
     ['tidy','layout','Arrange drawing…'],['exportSvg','download',preview&&!playing?'Export preview SVG':'Export SVG']];
-  const theory=[['labAbout','help','Try the lab'],['lessons','play','Learn by doing'],['sketchbook','open','Sketchbook'],['examples','book','Example theories'],['exportTheory','download','Export theory']];
+  if(globalThis.WeaveTablet)files.push(['tabletGuide','help',WeaveTablet.getLabel()]);
+  const theory=[['preferences','edit','Canvas preferences'],['labAbout','help','Explore Weave 3.0'],['lessons','play','Learn by doing'],['sketchbook','open','Sketchbook'],['examples','book','Example theories'],['exportTheory','download','Export theory']];
   const examples=[['naturality','Naturality'],['block','Naturality with a merge'],['inverse','Inverse crossings'],['double','Two positive crossings'],['yb','Yang–Baxter']];
   modal('Diagram',`<div class="fileMenu">
     <div>${buttons(files)}</div>
@@ -270,7 +283,7 @@ function symbolDialog(k,isObject=true){
   const color=k?M.color(d,k):colors[d.math.objects.length%colors.length];
   const body=labelField(k?M.label(d,k):'')+(object?
     `<label for="color">Wire color</label><div class="chipRow"><input type="color" name="color" id="color" value="${esc(color)}">${colors.map(c=>`<button type="button" data-act="color" data-color="${c}" title="Use ${c}" class="swatch" style="background:${c};min-height:22px;min-width:22px"></button>`).join('')}</div>`:'')+
-    (k&&object?`<hr><h3>Place a boundary</h3><div class="row">${['input','output'].map(side=>`<button type="button" data-act="boundary" data-id="${k}" data-side="${side}" class="outline">${side==='input'?'Input':'Output'}</button>`).join('')}</div>`:'');
+    StrandUI.objectTools(d,k);
   modal(k?'Edit '+(object?'object':'morphism'):'New object',body,fd=>{
     M.ensure(rev===s.revision,'The drawing changed. Reopen this definition.');
     const label=fd.get('name').trim(),color=fd.get('color');
@@ -279,25 +292,39 @@ function symbolDialog(k,isObject=true){
     M.apply(d,c);return edit(c);
   },k?'Save':'Add object');
 }
-function generatorDialog(k=null,copy=false){
+function generatorDialog(k=null,copy=false,outline=null){
   const d=doc(),g=k?M.generator(d,k):null,rev=s.revision;
   const sig={inputs:[...(g?.inputs||[])],outputs:[...(g?.outputs||[])]};
   const references=g&&!copy?Theory.theory(d).rules.filter(r=>[r.left,r.right].some(side=>side.steps.some(op=>op.generator===k))):[];
-  const locked=references.length>0;
+  const linked=g&&!copy?d.math.generators.filter(x=>x.op?.of===k):[];
+  const dependents=[...references.map(r=>r.name),...linked.map(x=>M.label(d,x.id))];
+  const locked=!copy&&!!(g?.bend||g?.op);
+  const slots={inputs:sig.inputs.map((_,i)=>i),outputs:sig.outputs.map((_,i)=>i)};
   const uses=g&&!copy?d.math.nodes.filter(n=>n.generator===k).length:0;
   const title=g?(copy?'Duplicate morphism':'Edit morphism'):'New morphism';
   modal(title,labelField(g?M.label(d,k)+(copy?'′':''):'')+
     `<div class="signatureLine" aria-live="polite"></div>`+
-    (locked?`<p class="repair">The port order is used by ${references.map(r=>esc(r.name)).join(', ')}. You can rename this symbol or make a copy with different ports.</p>
-      ${panelButton('copySymbol','Copy with new ports',`data-id="${k}"`,'outline')}`:
-      `<p>${uses?`${uses} current occurrence${uses>1?'s':''} will use these ports. `:''}Add ports from left to right. Move a port using the arrows, or remove it with ×. An empty side means the tensor unit I.</p>`)+
+    (locked?'<p>This structural map has a fixed signature. Duplicate it for an ordinary generator.</p>':
+      '<p>'+(uses?uses+' current occurrence'+(uses>1?'s':'')+' will change. Removing a port removes its strand everywhere on this board. ':'')+
+      'An empty side means the tensor unit I.</p>'+
+      (dependents.length?'<p class="repair">If you change the signature, '+esc(dependents.join(', '))+' will keep the original symbol. The drawing will use the edited version.</p>':''))+
+    (g&&!copy?'<button type="button" data-act="copySymbol" data-id="'+g.id+'" class="outline">Duplicate original</button>':'')+
     Object.keys(sig).map(side=>`<div class="field">${side==='inputs'?'Inputs':'Outputs'}</div><div id="${side}" class="portEdit"></div>
       ${locked?'':`<div class="chipRow">${d.math.objects.map(o=>`<button type="button" data-side="${side}" data-add="${o.id}" title="Append ${esc(M.label(d,o.id))}">${icon('plus',13)}${V.sym(d,o.id)}</button>`).join('')}</div>`}`).join('')+
     (!d.math.objects.length?'<p>There are no objects yet. You can save a scalar I → I or define an object first in the palette.</p>':''),fd=>{
         M.ensure(s.revision===rev,'The drawing changed. Reopen this definition.');
         const c={type:k&&!copy?'edit_generator':'generator',id:k&&!copy?k:M.id('gen'),label:fd.get('name').trim(),...sig};
+        if(k&&!copy){
+          if(locked)return edit({type:'style',id:k,label:c.label});
+          c.slots=slots;
+          if(dependents.length)c.newId=M.id('gen');
+        }
+        if(outline){
+          const id=M.id('n'),commands=[c,{type:'add',kind:'box',id,generator:c.id,x:outline.x,y:outline.y}];
+          Rules.apply(d,commands);return edit(commands,[id]);
+        }
         Rules.apply(d,c);return edit(c);
-      },k&&!copy?'Save changes':'Add morphism');
+      },k&&!copy?'Save changes':outline?'Add to drawing':'Add morphism');
   function signatureLine(){
     $('dialog .signatureLine').innerHTML=`<em>${esc($('#name').value.trim()||'f')}</em><span class="sig">${types(d,sig.inputs)} → ${types(d,sig.outputs)}</span>`;
   }
@@ -313,11 +340,12 @@ function generatorDialog(k=null,copy=false){
     }
     $$('dialog [data-side]').forEach(b=>b.onclick=()=>{
       const a=b.dataset,ports=sig[a.side];
-      if(a.add)ports.push(a.add);
+      if(a.add){ports.push(a.add);slots[a.side].push(null);}
       else if(a.shift){
         const i=Number(a.index),j=i+Number(a.shift);
         [ports[i],ports[j]]=[ports[j],ports[i]];
-      }else ports.splice(Number(a.remove),1);
+        const keys=slots[a.side];[keys[i],keys[j]]=[keys[j],keys[i]];
+      }else {ports.splice(Number(a.remove),1);slots[a.side].splice(Number(a.remove),1);}
       render();
       if(a.shift)$(`dialog [data-side="${a.side}"][data-remove="${Number(a.index)+Number(a.shift)}"]`)?.focus({preventScroll:true});
     });
@@ -333,16 +361,20 @@ function braidTypes(){
     fd=>edit({type:'types',id:n.id,types:[fd.get('type0'),fd.get('type1')]}));
 }
 function guide(){
-  modal('Quick guide',btn('lessons','book','Learn by doing','','wide outline full')+`<p>Read from top to bottom. A hollow circle is an open port. Click a wire or box for more actions.</p><hr><div class="guide">
+  modal('Quick guide',btn('lessons','book','Learn by doing','','wide outline full')+`<p>Read from top to bottom. Each box starts with short strands. Pull two compatible ends together to join them. Click a wire or box for more actions.</p><hr><div class="guide">
     <span>Place a piece or identity</span><kbd>Drag from palette</kbd>
     <span>Find a piece or action</span><kbd>/ · Ctrl + K</kbd>
     <span>Place here</span><kbd>Right-click background</kbd>
-    <span>Connect open ports</span><kbd>Tap two ports · Drag</kbd>
+    <span>Draw a strand, U or box</span><kbd>D · Pen tool</kbd>
+    <span>Return to selection</span><kbd>V</kbd>
+    <span>Join short ends</span><kbd>Tap two ports · Drag</kbd>
     <span>Insert a matching box</span><kbd>Drop onto wire</kbd>
     <span>Skip insertion</span><kbd>Hold Alt</kbd>
-    <span>Create a boundary</span><kbd>Port → empty space</kbd>
+    <span>Extend a strand</span><kbd>Drag a short end</kbd>
+    <span>Choose laws or try a calculation</span><kbd>Theory → Structures</kbd>
     <span>Bend a strand</span><kbd>Drag anywhere</kbd>
-    <span>Make a crossing explicit</span><kbd>Click ?</kbd>
+    <span>Join matching strand ends</span><kbd>Drag together</kbd>
+    <span>Pull over · leave unresolved</span><kbd>Drag · Alt + drag</kbd>
     <span>Swap over and under</span><kbd>Double-click braid</kbd>
     <span>Select a region</span><kbd>Drag background</kbd>
     <span>Add to selection</span><kbd>Shift + click</kbd>
@@ -353,7 +385,7 @@ function guide(){
     <span>Open sketchbook</span><kbd>B</kbd>
     <span>Copy · Paste · Duplicate</span><kbd>Ctrl + C / V / D</kbd>
     <span>Undo · Redo</span><kbd>Ctrl + Z / Y</kbd>
-    <span>Pin or compare</span><kbd>R</kbd>
+    <span>Pin or compare</span><kbd>R</kbd><span>Inspect proof</span><kbd>K</kbd>
     <span>Find equations here</span><kbd>E</kbd>
     <span>Theory &amp; rules</span><kbd>T</kbd><span>Checked moves</span><kbd>M</kbd>
     <span>Cancel or deselect</span><kbd>Esc</kbd></div>`);
@@ -375,7 +407,7 @@ function paste(){
   const {d,nodes,wires}=copyBuffer,offset=(++copyBuffer.count)*40/view.z,commands=[],ids=new Map(),keys=[];
   const add=(n,b)=>{
     const k=M.id();ids.set(n.id,k);keys.push(k);
-    commands.push({type:'add',...n,id:k,x:b.x+offset,y:b.y+offset,width:b.width,height:b.height});
+    commands.push({type:'add',...n,id:k,x:b.x+offset,y:b.y+offset,width:b.width,height:b.height,...(b.tip?{tip:true}:{})});
   };
   for(const n of nodes)add(n,d.geometry.nodes[n.id]);
   for(const w of wires){
@@ -389,8 +421,12 @@ function paste(){
         endpoints[side]=[ids.get(key),0];
       }
     }
-    const k=M.id('w');keys.push(k);
+    const k=M.id('w');keys.push(k);ids.set(w.id,k);
     commands.push({type:'connect',id:k,...endpoints,bends:d.geometry.wires[w.id].bends});
+  }
+  for(const c of commands)if(c.pivot){
+    const anchor=ids.get(c.pivot[0]);
+    if(anchor)c.pivot=[anchor,c.pivot[1]];else delete c.pivot;
   }
   edit(commands,keys);
 }
@@ -418,6 +454,11 @@ function placeCommands(piece,p) {
 }
 function place(piece,p,free=false){
   try{
+    const magnetic=free?null:StrandUI.tile(piece,p);
+    if(magnetic){
+      placing=null;$('#overlay').innerHTML='';message('');updateContext();
+      return StrandUI.commit(magnetic,0);
+    }
     const hit=free?null:spliceCandidate(piece,p);
     if(hit){
       const {commands,keys}=Editing.insert(s.doc,hit.wire,piece.id,hit.t);
@@ -426,13 +467,16 @@ function place(piece,p,free=false){
     }
     const commands=placeCommands(piece,p);
     placing=null;$('#overlay').innerHTML='';message('');
-    if(edit(commands,commands.map(c=>c.id)) && piece.place==='braid')message('Drag wires to the hollow ports. Double-click to flip the crossing.',3900);
+    if(edit(commands,[commands.at(-1).id]) && piece.place==='braid')message('Drag the short ends to connect. Double-click the crossing to flip it.',3900);
   }catch(err){cancel();message(err.message);}
 }
 function setTool(name) {
   stopConnector();
   tool=name;placing=null;
-  for(const a of ['select','pan'])$(`[data-act=${a}]`).classList.toggle('active',a===tool);
+  $('#board').classList.toggle('inking',tool==='ink');
+  $('#tools [data-act=ink]').setAttribute('aria-pressed',String(tool==='ink'));
+  setVisible('#empty',doc().math.nodes.length===0&&tool!=='ink');
+  for(const a of ['select','pan','ink'])$(`[data-act=${a}]`).classList.toggle('active',a===tool);
   viewport();updateContext();
 }
 function arm(piece){
@@ -459,12 +503,27 @@ function flip(k=selected[0]){
 }
 function resolveCross(i){
   const h=report.hits[i];
-  if(!h?.convertible){message('Separate the overlapping strands or move the explicit crossing first.');return;}
+  if(!h?.convertible){
+    if(h&&Strands.repair(doc(),[h.a,h.b]))return StrandUI.repair([h.a,h.b]);
+    if(drawer!=='status')toggleDrawer('status');
+    if(h){select([h.a,h.b]);fit([h.a,h.b]);}
+    message('Pull the marked strand clear of the crossing. Select the strand and choose Smooth to remove its bends.',5600);return;
+  }
   modal('Resolve intersection',`<p>This is a geometric intersection. Choose how the left incoming strand crosses the other.</p>
    <div class="crossings choice">${[1,-1].map(sign=>`<button type="button" class="tile" data-promote="${sign}">${V.braidIcon(sign)}Left ${sign===1?'over':'under'}</button>`).join('')}</div>
    <div class="actions">${btn('close','','Leave unresolved')}</div>`);
   $$('[data-promote]').forEach(b=>b.onclick=()=>{
-    try{const cs=G.promote(doc(),h,Number(b.dataset.promote));if(edit(cs,[cs[1].id]))dialog.close();}
+    try{
+      const sign=Number(b.dataset.promote),cs=G.promote(doc(),h,sign);
+      const chosen=cs.find(c=>c.type==='connect'&&c.to[0]===cs[1].id&&c.to[1]===(sign===1?0:1));
+      const plan=Strands.over(doc(),[],chosen.id,{explicit:true});
+      if(plan&&plan.keys.length===1){if(edit(plan.commands,plan.keys))dialog.close();}
+      else{
+        const candidate=M.apply(doc(),cs),next=G.inspect(candidate);
+        M.ensure(!next.issues.some(x=>['reverse','collision','loop'].includes(x.code)),'Try Preview repair or move this crossing farther from nearby ports.');
+        if(edit(cs,[cs[1].id]))dialog.close();
+      }
+    }
     catch(e){$('#error').textContent=e.message;}
   });
 }
@@ -475,7 +534,7 @@ const Lab=(()=>{
   const checked=(d,r)=>Rules.apply(d,[{type:'rewrite',id:r.id}]).document;
   const isSlide=r=>r.rule==='naturality'||r.rule==='block-naturality';
   function eligible(r,ids){
-    if(r.rule==='cancel')return ids.length===1&&r.ids.includes(ids[0]);
+    if(r.rule==='cancel'||r.rule==='snake')return ids.length===1&&r.ids.includes(ids[0]);
     if(r.rule==='block-naturality')return ids.length===1&&r.box===ids[0];
     return r.rule==='naturality'&&ids.length===r.boxes.length&&r.boxes.every(a=>ids.includes(a.id));
   }
@@ -535,7 +594,7 @@ const Lab=(()=>{
     if(nodes.length!==ids.length||nodes.some(id=>M.boundary(M.node(d,id))))return '';
     const key=nodes.join(':');
     if(memo.d!==d||memo.key!==key){
-      const list=Rules.find(d,nodes).filter(r=>eligible(r,nodes)||
+      const list=Rules.find(d,nodes).filter(r=>r.component&&nodes.every(k=>r.ids.includes(k))||eligible(r,nodes)||
         (r.rule==='cancel'||r.rule==='yang-baxter')&&r.ids.length===nodes.length&&r.ids.every(id=>nodes.includes(id)));
       memo={d,key,list};
     }
@@ -555,7 +614,7 @@ const Lab=(()=>{
       const after=checked(d,r);
       const side=(name,board,formula)=>`<figure><figcaption>${name}</figcaption>${theoryThumb(board)}<div>${esc(formula)}</div></figure>`;
       modal(r.label,`<div class="labCheck">
-        <strong>${icon('check',16)} Checked move · free braided theory</strong>
+        <strong>${icon('check',16)} Checked move · ${esc(d.math.structure||r.rule==='snake'?StructureUI.summary(d):'free braided theory')}</strong>
         <div class="labPair">${side('Now',d,Rules.derive(d).expression)}${side('After',after,r.expression)}</div>
         <p>${esc(r.reason)}</p>
         ${isSlide(r)?'<p class="muted">You can also drag the selected boxes onto their crossing. Hold Alt to move freely.</p>':''}
@@ -581,7 +640,8 @@ const Lab=(()=>{
       const n=M.node(d,p[0]);
       if(n?.kind!=='braid'||M.node(d,other[0])?.kind==='braid')continue;
       const i=side==='from'?1-p[1]:p[1],opposite=side==='from'?'to':'from';
-      const bound=d.math.wires.some(w=>w.id!==oldWire?.id&&(M.same(w.to,[n.id,i])||M.same(w.from,[n.id,1-i])));
+      const bound=d.math.wires.some(w=>w.id!==oldWire?.id&&
+        (M.same(w.to,[n.id,i])&&!d.geometry.nodes[w.from[0]].tip||M.same(w.from,[n.id,1-i])&&!d.geometry.nodes[w.to[0]].tip));
       if(bound)continue;
       const types=[...n.types],k=M.portType(d,opposite,other);
       if(types[i]===k)continue;
@@ -681,13 +741,14 @@ const Lab=(()=>{
   function details(){
     const choices=preview||playing||live?.proposal||live?.run?[]:Rules.find(s.doc);
     const offer=choices.length===1?previewButton(choices[0],'Preview this move'):'';
-    modal('Try the lab',`<div class="labAbout">
-      <p>Experimental copy of Weave 2.10. Use a sample, or open your own JSON drawing.</p>
+    modal('Explore Weave 3.0',`<div class="labAbout">
+      <p>Choose a sample, or open your own JSON drawing.</p>
       <ol><li><strong>See a slide before you commit.</strong> In Naturality, choose <b>Moves</b> and <b>Preview</b>. Or select <em>f</em> and Shift-click <em>g</em>, then drag either box to the crossing. Hold Alt to move freely.</li>
-      <li><strong>See why a move is missing.</strong> Open <b>Two positive crossings</b> and choose <b>Moves</b>.</li>
+      <li><strong>Draw a new diagram.</strong> Press D for the pen. Draw a line or U-turn. Outline a box to pick a morphism. V returns to selection.</li>
+      <li><strong>Experiment with duals and twists.</strong> Open Theory → Structures. Try Ribbon compatibility, preview a move, then press K to inspect its certificate.</li>
       <li><strong>Build a braid.</strong> Choose a new drawing. Place <em>f</em> and a braid. Drag from the output of <em>f</em> to the upper-left port of the braid. Look for the predicted type.</li>
       <li><strong>Capture an equation.</strong> Open <b>Theory</b> and start the projector workshop. The two sides stay together while you capture them.</li></ol>
-      <p>Use Save to keep your work. This lab has separate browser storage.</p>
+      <p>Use Save to keep a copy. Pin a diagram with R, make changes, then press R to compare.</p>
       <div class="actions">${btn('close','','Back to canvas','',offer?'outline':'primary')}${offer}</div></div>`);
   }
   return {eligible,directHit,showDrag,selectedOffer,previewButton,previewMove,noMove,binding,feedback,portHint,saveLive,sideCaption,details,observe,eventOrigin,eventLabel,historyChange};
@@ -695,7 +756,7 @@ const Lab=(()=>{
 
 const actions={
   labAbout:Lab.details,labPreview:Lab.previewMove,
-  inspectPlan:inspectProposal,moves:()=>toggleDrawer('moves'),rewrite:b=>applyMove(b.dataset.rule),preview:()=>live?.togglePreview(),stop:()=>{Motion.stop();live?.request('stop');},
+  shareImages:CanvasImage.toggle,inspectPlan:inspectProposal,moves:()=>toggleDrawer('moves'),rewrite:b=>applyMove(b.dataset.rule),preview:()=>live?.togglePreview(),stop:()=>{Motion.stop();live?.request('stop');},
   accept:()=>live?.acceptProposal(),acceptAssumption:()=>live?.acceptProposal(true),
   reject:()=>live?.request('decision',{id:live.proposal?.id,accept:false}),
   close:()=>dialog.close(),palette:()=>togglePalette(),help:guide,
@@ -713,7 +774,7 @@ const actions={
   in:()=>zoom(1.2),out:()=>zoom(1/1.2),scale:()=>zoom(1/view.z),fit:()=>fit(),
   duplicate:()=>{if(copySelection())paste();},delete:()=>{if(selected.length)edit({type:'remove',ids:selected},[]);},
   smooth:()=>edit({type:'reshape',id:selected[0],bends:[]}),flip:()=>flip(),
-  closeDrawer:()=>toggleDrawer(''),status:()=>toggleDrawer('status'),
+  proof:ProofUI.inspect,closeDrawer:()=>toggleDrawer(''),status:()=>toggleDrawer('status'),
   issue:b=>{const item=report.issues[+b.dataset.index];if(item){select(item.ids);if(narrow())toggleDrawer('');fit(item.ids);}},
   order:()=>actions.orderPreview()
 };
@@ -724,7 +785,7 @@ function snap(d,q,fixed,oldWire){
   let best=null,min=25/view.z;
   for(const n of d.math.nodes)for(const a of M.ports(d,n)){
     if(a.side===fixed.side)continue;
-    if(d.math.wires.some(w=>w.id!==oldWire?.id && M.same(w[a.side],a.p)))continue;
+    if(!M.tip(d,a.side,a.p)&&d.math.wires.some(w=>w.id!==oldWire?.id && M.same(w[a.side],a.p)))continue;
     const p=G.port(d,a.side,a.p),dist=G.dist(p,q);
     if(dist<min){min=dist;best={...a,pos:p};}
   }
@@ -785,21 +846,25 @@ function startGesture(e) {
   const el=target.closest('[data-key]'),port=target.closest('[data-port]');
   const d=doc(),k=el?.dataset.key||port?.dataset.owner;
   if(tile){stopConnector();g.kind='place';g.piece={...tile.dataset};}
-  else if(space||tool==='pan'||e.button===1)g.kind='pan';
+  else if(space||tool==='pan'||e.button===1||tool==='ink'&&e.pointerType==='touch'&&!Pen.fingerDraws())g.kind='pan';
+  else if(tool==='ink'){
+    if(!Pen.active(d)){actions.object();return;}
+    Pen.begin(g,d);
+  }
   else if(placing){place(placing,g.p,e.altKey);return;}
   else if(connector){
     const start=connector;stopConnector();
     if(start.revision!==s.revision){message('Select the source port again.');return;}
     if(port && parsePort(port).side===start.side){
       if(M.same(parsePort(port).p,start.p)){cancel();return;}
-      if(port.classList.contains('free'))beginConnector(parsePort(port));else cancel();
+      if(port.matches('.free,.magnetic'))beginConnector(parsePort(port));else cancel();
       return;
     }
-    if(k&&!port&&!snap(d,g.p,start)){cancel();select([k]);return;}
+    if(k&&!port&&!snap(d,g.p,start)&&!Strands.portTail(d,start,g.p,view.z,null)){cancel();select([k]);return;}
     g.kind='connect';g.fixed=start;g.finishTap=true;g.key=start.p[0];
   }
   else if(port && !(M.boundary(M.node(d,k)) && !port.classList.contains('free')) && !g.shift){
-    const fixed=parsePort(port),old=d.math.wires.find(w=>M.same(w[fixed.side],fixed.p));
+    const fixed=parsePort(port),old=M.tip(d,fixed.side,fixed.p)?null:d.math.wires.find(w=>M.same(w[fixed.side],fixed.p));
     g.kind='connect';g.oldWire=old;g.key=k;
     const opposite=fixed.side==='to'?'from':'to';
     g.fixed=old?{side:opposite,p:old[opposite]}:fixed;
@@ -838,7 +903,13 @@ function trackGesture(e){
   if(!g.moved && G.dist(p,g.screen)<3)return;
   g.moved=true;lastTap=null;
   const dx=q.x-g.p.x,dy=q.y-g.p.y;
+  if(['move','bend','connect'].includes(g.kind)){
+    const prior=g.dock;
+    if(StrandUI.track(g,d,q,e.altKey)){g.rewrite=null;return;}
+    if(prior){$('#overlay').innerHTML='';paint(d,true);}
+  }
   switch(g.kind){
+    case 'ink':Pen.track(g,e,q);break;
     case 'place':placementGhost(g.piece,q,e.altKey);break;
     case 'pan':view.fit=false;view.x=g.view.x+p.x-g.screen.x;view.y=g.view.y+p.y-g.screen.y;viewport();break;
     case 'marquee':marquee(g,q);break;
@@ -858,11 +929,15 @@ function trackGesture(e){
 }
 function placementGhost(piece,p,free=false){
   try{
+    const magnetic=free?null:StrandUI.tile(piece,p);
+    if(magnetic){
+      $('#overlay').innerHTML=StrandUI.halo(magnetic);return;
+    }
     const hit=free?null:spliceCandidate(piece,p);
     const cs=placeCommands(piece,hit?.p||p),d=M.clone(doc());
     d.math.nodes=[];d.math.wires=[];d.math.inputs=[];d.math.outputs=[];
     d.geometry.nodes={};d.geometry.wires={};
-    const target=M.apply(d,cs);
+    const target=M.finish(M.apply(d,cs));
     const hint=hit?`<g transform="translate(${hit.p.x} ${hit.p.y-48}) scale(${1/view.z})"><rect x="-86" y="-23" width="172" height="23" fill="#255bc1" rx="7"/><text x="0" y="-7" fill="white" font-size="12" text-anchor="middle">Insert on wire · Alt to skip</text></g>`:'';
     $('#overlay').innerHTML=`<g opacity="${hit?.94:.62}">${V.draw(target)}</g>`+hint;
   }catch{$('#overlay').innerHTML='';}
@@ -875,9 +950,13 @@ function endGesture(e){
   gesture=null;$('#overlay').innerHTML='';
   const inBoard=pos.x>=0 && pos.x<=canvas.clientWidth && pos.y>=0 && pos.y<=canvas.clientHeight;
   let edited=false;
-  if(g.kind==='place'){
+  if(g.kind==='ink'){
+    if(inBoard)edited=Pen.finish(g,ms,e.altKey);
+  }else if(g.kind==='place'){
     if(g.moved && inBoard)place(g.piece,q,e.altKey);
     else if(!g.moved)arm(g.piece);
+  }else if(g.moved&&g.dock&&inBoard){
+    edited=StrandUI.commit(g.dock,ms);
   }else if(g.kind==='connect'){
     if((g.moved||g.finishTap) && inBoard){
       const cs=connectionCommands(g,q);
@@ -887,7 +966,8 @@ function endGesture(e){
   }else if(g.moved && g.rewrite){
     message('');edited=applyMove(g.rewrite.id);
   }else if(g.moved && g.commands?.length){
-    edited=edit(g.commands,selected,ms);
+    const auto=StrandUI.automatic(g,e.altKey);
+    edited=auto?StrandUI.commit(auto,ms):edit(g.commands,selected,ms);
   }else if(!g.moved && g.key && !g.shift){
     selected=[g.key];
     if(lastTap?.k===g.key && performance.now()-lastTap.time<360) {
@@ -917,7 +997,7 @@ function dropTarget(g,d,dx,dy){
   const contact=Lab.directHit(g,d,dx,dy);if(contact)return contact;
   const positions=d.geometry.nodes;
   for(const r of g.rules||[]){
-    if(r.rule==='cancel'){
+    if(r.rule==='cancel'||r.rule==='snake'){
       const a=positions[g.key],b=positions[r.ids.find(k=>k!==g.key)];
       if(a&&b&&Math.hypot(a.x+dx-b.x,a.y+dy-b.y)<Math.min(b.width,b.height)*.47)return r;
     }else if(r.rule==='block-naturality'){
@@ -949,7 +1029,7 @@ function keyboard(e){
     return;
   }
   if(key==='escape' && Motion.active){Motion.stop();if(!live?.run)return;}
-  if(key==='escape'){if(live?.run){actions.stop();return;}if(live?.mode==='proposal'){actions.preview();return;}if(gesture||placing||connector)cancel();else if(additive){additive=false;updateContext();}else if(drawer)toggleDrawer('');else select([]);return;}
+  if(key==='escape'){if(live?.run){actions.stop();return;}if(live?.mode==='proposal'){actions.preview();return;}if(gesture||placing||connector)cancel();else if(tool==='ink')setTool('select');else if(additive){additive=false;updateContext();}else if(drawer)toggleDrawer('');else select([]);return;}
   if(gesture)return;
   if(!mod && !e.altKey && (key==='['||key===']'||key==='{'||key==='}')){
     e.preventDefault();cycleSelection(key==='['||key==='{'?-1:1,e.shiftKey);return;
@@ -964,7 +1044,7 @@ function keyboard(e){
     a:()=>select(allKeys(doc())),c:()=>{if(copySelection())message('Selection copied',1100);},v:paste,d:actions.duplicate
   }:{
     delete:actions.delete,backspace:actions.delete,x:actions.flip,f:actions.fit,p:actions.palette,h:()=>toggleDrawer('history'),
-    '/':actions.quick,'?':guide,b:actions.sketchbook,e:actions.equations,r:actions.reference,t:actions.theory,m:actions.moves,v:actions.select,'+':actions.in,'=':actions.in,'-':actions.out,'0':actions.fit
+    '/':actions.quick,'?':guide,k:actions.proof,b:actions.sketchbook,e:actions.equations,r:actions.reference,t:actions.theory,m:actions.moves,d:actions.ink,v:actions.select,'+':actions.in,'=':actions.in,'-':actions.out,'0':actions.fit
   };
   if(Object.hasOwn(shortcuts,key)){e.preventDefault();shortcuts[key]();return;}
   const dir={arrowright:[1,0],arrowleft:[-1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
@@ -980,7 +1060,12 @@ function bindTouchViewport(){
   const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
   function consume(e){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();}
   document.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='pen'&&board.contains(e.target)){
+      if(gesture?.pointerType==='touch')cancel();
+      touches.clear();pinch=null;
+    }
     if(e.pointerType!=='touch'||!board.contains(e.target)||dialog.open)return;
+    if(gesture?.pointerType==='pen'){consume(e);return;}
     touches.set(e.pointerId,local(e));
     if(touches.size<2)return;
     consume(e);
@@ -1006,7 +1091,7 @@ function bindTouchViewport(){
   window.addEventListener('blur',()=>{touches.clear();pinch=null;});
 }
 function setup(){
-  bindTouchViewport();AdviceUI.bind();wireTheory();wirePlayback();wireStudio();wireLessons();wireTimeline();wireComparison();Sketchbook.bind();
+  StrandUI.bind();StructureUI.bind();Pen.bind();bindTouchViewport();AdviceUI.bind();wireTheory();wirePlayback();wireStudio();wireLessons();wireTimeline();wireComparison();Sketchbook.bind();
   $$('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
   if(narrow())togglePalette(false);
   for(const width of [750,900])matchMedia('(max-width:'+width+'px)').addEventListener('change',()=>{
@@ -1018,6 +1103,7 @@ function setup(){
     const file=e.target.files[0];e.target.value='';if(!file)return;
     try{const data=JSON.parse(await file.text());
       if(data.format==='weave-recording/1')startReplay(Recording.unpack(data),0,false);
+      else if([Kernel.version,Kernel.separation,Kernel.model].includes(data.format))ProofUI.audit(data);
       else if(data.format===Advice.format)AdviceUI.inspect(data);
       else if(data.format===Theory.libraryFormat)libraryDialog(data);
       else {M.validate(data);resetTheory();loadDocument(data);}
@@ -1033,7 +1119,7 @@ function setup(){
   document.addEventListener('pointerdown',startGesture);
   document.addEventListener('pointermove',trackGesture);
   document.addEventListener('pointerup',endGesture);
-  document.addEventListener('pointercancel',()=>{if(gesture)cancel();});
+  document.addEventListener('pointercancel',e=>{if(gesture?.pointer===e.pointerId)cancel();});
   window.addEventListener('blur',()=>{space=false;if(gesture)cancel();viewport();});
   document.addEventListener('keydown',keyboard);
   document.addEventListener('keyup',e=>{if(e.key===' '){space=false;viewport();}});

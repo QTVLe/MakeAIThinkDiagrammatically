@@ -90,7 +90,9 @@ test('signature editor protects axiom and wired symbols, supports arity zero and
   const d=E.open('projectors');
   assert.throws(()=>R.apply(d,{type:'delete_symbol',id:'P'}),/used/);
   assert.throws(()=>R.apply(d,{type:'edit_generator',id:'P',label:'k',inputs:[],outputs:[]}),/equation/);
-  assert.throws(()=>R.apply(d,{type:'edit_generator',id:'Q',label:'k',inputs:[],outputs:[]}),/connected port/);
+  const changed=R.apply(d,{type:'edit_generator',id:'Q',label:'k',inputs:[],outputs:[]});
+  assert.equal(require('../geometry').inspect(changed).open.length,0);
+  assert.deepEqual(M.generator(changed,'Q').inputs,[]);
   let doc=R.apply(d,{type:'generator',id:'unit',label:'η',inputs:[],outputs:['X']});
   doc=R.apply(doc,{type:'edit_generator',id:'unit',label:'s',inputs:[],outputs:[]});
   assert.deepEqual(M.generator(doc,'unit'),{id:'unit',inputs:[],outputs:[]});

@@ -63,6 +63,10 @@ var Model = (() => {
         checkTypes(n.types);
         ensure(n.types.length===2 && [1,-1].includes(n.sign),'A crossing needs two objects and a sign');
       } else ensure(n.kind==='box' && generator(d,n.generator),'Unknown generating morphism');
+      if(Object.hasOwn(n,'pivot')){
+        ensure(n.kind==='box'&&!signature(d,n).inputs.length&&!Object.hasOwn(n,'sourceAt')&&
+          Array.isArray(n.pivot)&&n.pivot.length===2&&validId(n.pivot[0])&&[0,1].includes(n.pivot[1]),'A placed state needs a wire and a side.');
+      }
       if(Object.hasOwn(n,'sourceAt')){
         ensure(n.kind==='box'&&!signature(d,n).inputs.length&&signature(d,n).outputs.length,
           'Only a zero-input state with an output has an input gap.');
@@ -70,6 +74,7 @@ var Model = (() => {
       }
       const b=g.nodes[n.id];
       ensure(b && [b.x,b.y,b.width,b.height].every(validNum) && b.width>=0 && b.height>=0,'Bad node geometry');
+      if(Object.hasOwn(b,'tip'))ensure(boundary(n)&&b.tip===true,'Only a boundary may be a short end.');
       if (!boundary(n)) ensure(b.width>=32 && b.height>=24,'Box or crossing is too small');
     }
     for (const side of ['input','output']) {
@@ -95,6 +100,16 @@ var Model = (() => {
     for (const [k,list] of Object.entries({nodes:m.nodes,wires:m.wires,labels:[...m.objects,...m.generators]})) {
       ensure(Object.keys(g[k]).length===list.length,'Orphaned '+k);
     }
+    if(Object.hasOwn(m,'initialRow'))checkRow(d,m.initialRow);
+    if(Object.hasOwn(m,'structure')||m.objects.some(o=>Object.hasOwn(o,'dual'))||m.generators.some(g=>Object.hasOwn(g,'bend')||Object.hasOwn(g,'op'))){
+      for(const o of m.objects)if(Object.hasOwn(o,'dual')){
+        ensure(o.dual&&Object.keys(o.dual).length===2&&validId(o.dual.base)&&Number.isInteger(o.dual.power),'Malformed dual object.');
+      }
+      const K=typeof module==='object'?require('./kernel.js'):Kernel;
+      const V=typeof module==='object'?require('./verification.js'):Verification;
+      K.signature(V.signature(m));
+    }
+    for(const a of m.generators)if(Object.hasOwn(g.labels[a.id],'curve'))ensure(typeof g.labels[a.id].curve==='boolean','Invalid curve style.');
     if(d.theory!==undefined)(typeof module==='object'?require('./theory.js'):Theory).validate(d);
     return d;
   }
@@ -103,15 +118,41 @@ var Model = (() => {
     if (n.kind==='braid') return {width:160,height:130};
     if (boundary(n)) return {width:0,height:0};
     const s=signature(d,n);
+    if(s.bend)return {width:152,height:60};
     return {width:Math.max(90, 22+30*Math.max(s.inputs.length,s.outputs.length),36+label(d,n.generator).length*17),height:60};
   }
+  const sources=d=>d.math.nodes.filter(n=>n.kind==='box'&&!n.pivot&&!signature(d,n).inputs.length);
+  function checkRow(d,row){
+    const m=d.math,list=sources(d),allowed=new Set([...m.inputs,...list.map(n=>n.id)]);
+    ensure(Array.isArray(row)&&list.length>0&&row.length===allowed.size&&row.every(id=>allowed.delete(id))&&
+      same(row.filter(k=>m.inputs.includes(k)),m.inputs),'The initial row must contain every input and source once, in input order.');
+    ensure(list.every(n=>!Object.hasOwn(n,'sourceAt')),'Use either an initial row or a state gap.');
+  }
+  function sourceRow(d){
+    if(d.math.initialRow)return [...d.math.initialRow];
+    const row=[...d.math.inputs],list=sources(d);
+    if(!list.length)return row;
+    if(list.length!==1||row.length&&!Number.isInteger(list[0].sourceAt))return null;
+    row.splice(list[0].sourceAt??0,0,list[0].id);
+    return row;
+  }
+  function setRow(d,order){
+    const m=d.math,list=sources(d);
+    clearPositions(m);checkRow(d,order);
+    if(list.length===1&&(!m.inputs.length||signature(d,list[0]).outputs.length)){
+      if(m.inputs.length)list[0].sourceAt=order.indexOf(list[0].id);
+    }else m.initialRow=[...order];
+  }
   function clearPositions(m){
+    delete m.initialRow;
     for(const n of m.nodes)delete n.sourceAt;
   }
   function add(d,n,x,y,size={},index) {
     ensure(validId(n.id),'Invalid occurrence ID');
+    if(d.math.initialRow&&n.kind==='box'&&!n.pivot&&!signature(d,n)?.inputs.length)clearPositions(d.math);
     d.math.nodes.push(n);
     const b=d.geometry.nodes[n.id]={x,y,...dimensions(d,n)};
+    if(size.tip===true&&boundary(n))b.tip=true;
     if(size.width!=null)b.width=size.width;
     if(size.height!=null)b.height=size.height;
     if(boundary(n)){
@@ -121,14 +162,63 @@ var Model = (() => {
       list.splice(index<0?list.length:index,0,n.id);
     }
   }
+  // Short ends are real identity wires terminating at typed boundaries.
+  // A geometric tip is magnetic until someone extends it. Never silently
+  // replace a connection to a process or a hand-placed boundary.
+  function tip(d,side,p){
+    if(!p||!node(d,p[0])||boundary(node(d,p[0])))return null;
+    const other=side==='from'?'to':'from';
+    const w=d.math.wires.find(w=>same(w[side],p));
+    if(!w)return null;
+    const a=node(d,w[other][0]);
+    return a&&boundary(a)&&d.geometry.nodes[a.id]?.tip===true?{n:a,w}:null;
+  }
+  function finish(d,previous){
+    const G=typeof module==='object'?require('./geometry.js'):Geometry;
+    const touched=new Set(),occupied=new Set(),cs=[];
+    for(const w of d.math.wires)for(const side of ['from','to']){
+      touched.add(w[side][0]);occupied.add(portKey(side,w[side]));
+    }
+    const wasLinked=new Set((previous?.math.wires||[]).flatMap(w=>[w.from[0],w.to[0]]));
+    const orphans=d.math.nodes.filter(n=>boundary(n)&&!touched.has(n.id)&&(d.geometry.nodes[n.id].tip||wasLinked.has(n.id)));
+    if(orphans.length)cs.push({type:'remove',ids:orphans.map(n=>n.id)});
+    const ids=new Set([...d.math.nodes,...d.math.wires,...d.math.objects,...d.math.generators].map(x=>x.id));
+    function fresh(base){
+      let k=base,i=1;while(ids.has(k))k=base+'_'+i++;
+      ids.add(k);return k;
+    }
+    const tips=new Set();
+    for(const n of d.math.nodes){
+      if(boundary(n))continue;
+      for(const a of ports(d,n)){
+        if(occupied.has(portKey(a.side,a.p)))continue;
+        const above=a.side==='to',p=G.port(d,a.side,a.p);
+        const name=n.id.slice(0,32)+'_'+a.side+'_'+a.p[1],end=fresh('tip_'+name);
+        tips.add(end);
+        const len=n.kind==='braid'?43:40;
+        cs.push({type:'add',id:end,kind:above?'input':'output',object:a.type,tip:true,x:p.x,y:p.y+(above?-len:len)},
+          {type:'connect',id:fresh('tail_'+name),from:above?[end,0]:a.p,to:above?a.p:[end,0]});
+      }
+    }
+    if(!cs.length)return d;
+    const out=apply(d,cs);
+    // Preserve which process was just placed for keyboard focus and selection.
+    out.math.nodes.sort((a,b)=>Number(tips.has(b.id))-Number(tips.has(a.id)));
+    return validate(out);
+  }
   function connect(d,k,from,to,bends=[]) {
+    for(const [side,p] of [['from',from],['to',to]]){
+      if(!p||!node(d,p[0]))continue;
+      const old=tip(d,side,p);
+      if(old&&old.n.id!==from[0]&&old.n.id!==to[0])remove(d,[old.n.id]);
+    }
     ensure(validId(k),'Invalid wire ID');
     d.math.wires.push({id:k,from,to});d.geometry.wires[k]={bends};
   }
   function remove(d,keys) {
     const set=new Set(keys),m=d.math;
     m.nodes=m.nodes.filter(n=>!set.has(n.id));
-    if(m.inputs.some(k=>set.has(k)))clearPositions(m);
+    if(m.inputs.some(k=>set.has(k))||m.initialRow?.some(k=>set.has(k)))clearPositions(m);
     m.inputs=m.inputs.filter(k=>!set.has(k));
     m.outputs=m.outputs.filter(k=>!set.has(k));
     m.wires=m.wires.filter(w=>{
@@ -146,8 +236,8 @@ var Model = (() => {
         ensure(validId(c.id),'Invalid signature ID');
         const isObject=c.type==='object';
         ensure(!m[c.type+'s'].some(v=>label(d,v.id)===c.label),'This name is already in use');
-        if(isObject)m.objects.push({id:c.id});
-        else m.generators.push({id:c.id,inputs:c.inputs,outputs:c.outputs});
+        if(isObject)m.objects.push({id:c.id,...(Object.hasOwn(c,'dual')?{dual:c.dual}:{})});
+        else m.generators.push({id:c.id,inputs:c.inputs,outputs:c.outputs,...(Object.hasOwn(c,'bend')?{bend:c.bend}:{}),...(Object.hasOwn(c,'op')?{op:c.op}:{})});
         g.labels[c.id]=isObject?{label:c.label,color:c.color}:{label:c.label};
         break;
       }
@@ -164,27 +254,70 @@ var Model = (() => {
       }
       case 'add': {
         const a={id:c.id,kind:c.kind};
-        if(c.kind==='box')a.generator=c.generator;
+        if(c.kind==='box'){
+          a.generator=c.generator;
+          if(c.pivot!==undefined)a.pivot=c.pivot;
+        }
         else if(c.kind==='braid'){a.types=c.types;a.sign=c.sign;}
         else a.object=c.object;
         add(d,a,c.x,c.y,c,c.index);break;
       }
+      case 'curve':{
+        const def=generator(d,c.id);
+        ensure(def&&!def.bend&&(def.inputs.length===2&&!def.outputs.length||def.outputs.length===2&&!def.inputs.length)&&typeof c.curve==='boolean','Only paired states or effects have a curve style.');
+        g.labels[c.id].curve=c.curve;break;
+      }
+      case 'specialize': {
+        ensure(n?.kind==='box'&&['to','from'].includes(c.side)&&Number.isInteger(c.index)&&c.index>=0,'Choose an occurrence and an ordered port.');
+        const old=signature(d,n),fresh=generator(d,c.generator),key=c.side==='to'?'inputs':'outputs';
+        ensure(fresh&&!old.bend&&!old.op&&!fresh.bend&&!fresh.op&&typeof c.insert==='boolean'&&c.index<fresh[key].length,'Invalid morphism variant.');
+        for(const side of ['inputs','outputs']){
+          const expected=[...old[side]];
+          if(side===key)expected.splice(c.index,c.insert?0:1,fresh[key][c.index]);
+          ensure(same(expected,fresh[side]),'Only the chosen port may change.');
+        }
+        if(c.insert)for(const w of m.wires){
+          const p=w[c.side];if(p[0]===n.id&&p[1]>=c.index)p[1]++;
+        }
+        n.generator=c.generator;
+        if(fresh.inputs.length||!fresh.outputs.length)delete n.sourceAt;
+        g.nodes[n.id].width=dimensions(d,n).width;
+        break;
+      }
       case 'connect': connect(d,c.id,c.from,c.to,c.bends);break;
-      case 'move':
-        ensure(n,'Select a node to move');Object.assign(g.nodes[c.id],{x:c.x,y:c.y});break;
+      case 'move':{
+        ensure(n,'Select a node to move');
+        const b=g.nodes[c.id];
+        if(boundary(n))delete b.tip;
+        else for(const a of ports(d,n)){
+          const tail=tip(d,a.side,a.p);
+          if(tail){
+            const q=g.nodes[tail.n.id];
+            q.x+=c.x-b.x;q.y+=c.y-b.y;
+          }
+        }
+        Object.assign(b,{x:c.x,y:c.y});break;
+      }
       case 'reshape':
         ensure(wire(d,c.id),'Select a wire to bend');g.wires[c.id]={bends:c.bends};break;
       case 'flip':
         ensure(n?.kind==='braid','Select a crossing');n.sign*=-1;break;
       case 'types':
-        ensure(n?.kind==='braid','Select a crossing');n.types=c.types;break;
+        ensure(n?.kind==='braid','Select a crossing');n.types=c.types;
+        for(const p of ports(d,n)){
+          const a=tip(d,p.side,p.p);if(a)a.n.object=p.type;
+        }
+        break;
       case 'remove':remove(d,c.ids);break;
       case 'order':
         if(!same(m.inputs,c.inputs))clearPositions(m);
         m.inputs=c.inputs;m.outputs=c.outputs;break;
+      case 'order_sources':setRow(d,c.order);break;
       case 'place_state': {
+        ensure(!m.initialRow,'Use the full initial row to position multiple states.');
         ensure(n?.kind==='box'&&!signature(d,n).inputs.length&&signature(d,n).outputs.length,'Choose a state with no inputs and at least one output.');
         ensure(c.at===null||Number.isSafeInteger(c.at)&&c.at>=0&&c.at<=m.inputs.length&&m.inputs.length,'Choose a gap among the ordered inputs.');
+        delete n.pivot;
         if(c.at===null)delete n.sourceAt;else n.sourceAt=c.at;
         break;
       }
@@ -242,7 +375,7 @@ var Model = (() => {
     link('wl','beta','outL');link('wr','beta','outR',1);
     return validate(d);
   }
-  return {id,clone,ensure,same,node,wire,generator,signature,portKey,portType,ports,boundary,
+  return {sources,sourceRow,setRow,clearPositions,tip,finish,id,clone,ensure,same,node,wire,generator,signature,portKey,portType,ports,boundary,
     label,color,nameList,blank,validate,dimensions,apply,sample};
 })();
 if (typeof module==='object')module.exports=Model;

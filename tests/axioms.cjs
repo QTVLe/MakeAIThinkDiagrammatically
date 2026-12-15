@@ -76,6 +76,7 @@ async function run(){
     const fresh=await call('find_rule_matches',search);
     const m=fresh.matches[1],before=await read();
     await call('highlight_elements',{revision:3,ids:m.ids,message:'Use only the lower two boxes.'});
+    await key('r');assert.equal(await ev('referenceBoard.rev'),3);
     await call('apply_rule',choose(m,3));
     await waitFor('live.proposal?.kind==="user axiom"');
     await click('#ai');await delay(180);await click('#review [data-act=preview]');
@@ -84,8 +85,11 @@ async function run(){
     await screenshot('agent-axiom-preview');
     await click('#review [data-act=accept]');await waitFor('!preview && s.revision===4&&!Motion.active');
     const after=await read();assert.deepEqual(after.document,await ev('s.doc'));
-    assert.equal((await call('compare_diagrams',{target:before})).status,'unknown');
+    assert.equal((await call('compare_diagrams',{target:before})).status,'disproved');
     assert.equal((await call('compare_diagrams',{target:after.document})).status,'equal');
+    await key('r');await waitFor('dialog.open&&!!$("#checkWitness")');
+    assert.match(await ev('dialog.innerText'),/equal under assumptions/i);assert.match(await ev('dialog.innerText'),/free theory · disproved/i);
+    await click('#checkWitness');await waitFor('!!$("#exportCertificate")');await delay(180);await screenshot('pinned-axiom');await key('Escape');
     const e=(await call('get_history')).events.at(-1);
     assert.equal(e.actor,'ai');assert.equal(e.kind,'user axiom');assert.equal(e.axiom.match,m.key);
     await key('z',2);await waitFor('s.revision===5&&!Motion.active');

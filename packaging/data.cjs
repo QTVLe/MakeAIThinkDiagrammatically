@@ -4,4 +4,4 @@
 const path=require('node:path');
 const base=process.env.LOCALAPPDATA;
 if(!base||!path.isAbsolute(base)||base.startsWith('\\\\'))throw Error('A local user data folder is required.');
-module.exports=path.join(base,'Weave','2.10-Lab');
+module.exports=path.join(base,'Weave','3.0');

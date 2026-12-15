@@ -121,7 +121,7 @@ aside b{margin-right:6px;color:#345399}
 </style></head>
 <body><main><header><b>Weave</b><h1>${esc(title)}</h1>
 <div class="summary">${counts.map(([kind,n])=>esc(kind)+' × '+n).join(' &nbsp; · &nbsp; ')}</div>
-<p>Each label describes a single recorded step. Each user axiom refers to the typed equation saved with that step. Only verified moves have a checked free braided justification.</p></header>
+<p>Each label describes a single recorded step. Each user axiom refers to the typed equation saved with that step. Verified moves use the checked laws of the selected category structure.</p></header>
 ${steps.map(card).join('\n')}</main></body></html>`.replace(/^[ \t]+$/gm,'');
 }
 function sheetDialog(events){

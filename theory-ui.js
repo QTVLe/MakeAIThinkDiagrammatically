@@ -44,10 +44,11 @@ function isWorkshop(d){
 }
 function theoryTabs(d){
   const t=Theory.theory(d),list=t.rules;
-  const options=[['rules','Rules · '+list.length],['symbols','Signature']];
+  const options=[['rules','Rules · '+list.length],['symbols','Signature'],['structures','Structures']];
   let sections=`<div class="row theoryName"><strong>${esc(t.name)}</strong>${btn('renameTheory','edit','','Rename theory')}</div>
   <div class="segments">${options.map(([k,v])=>panelButton('theoryTab',v,`data-id="${k}"`,theoremUI.tab===k?'active':'')).join('')}</div>`;
-  if(theoremUI.tab==='symbols'){
+  if(theoremUI.tab==='structures')sections+=StructureUI.tab(d);
+  else if(theoremUI.tab==='symbols'){
     sections+=`<div class="sectionHead"><h3>Objects</h3>${btn('object','plus','','Define object')}</div>`;
     for(const o of d.math.objects)sections+=`<div class="definition"><span class="swatch" style="background:${M.color(d,o.id)}"></span>${V.sym(d,o.id)}
       <span class="spacer"></span>${panelButton('editSymbol','Edit',`data-id="${o.id}"`,'mutedLink')}${panelButton('removeSymbol','Remove',`data-id="${o.id}"`,'mutedLink')}</div>`;

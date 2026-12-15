@@ -5,7 +5,7 @@ class LiveSession {
   constructor(){
     this.client=M.id('tab');this.key=null;this.ready=false;this.pending=null;
     this.proposal=null;this.access='review';this.run=null;this.lease=null;
-    this.deferred=[];this.lastPresence=0;this.mode=null;
+    this.sharing=false;this.lastImage=null;this.deferred=[];this.lastPresence=0;this.mode=null;
   }
   async post(op,body={}) {
     const response=await fetch('/command',{method:'POST',headers:{'Content-Type':'application/json','X-Weave-Key':this.key},
@@ -20,7 +20,7 @@ class LiveSession {
       const r=await fetch('/session',{headers:{'X-Weave-App':'canvas'},cache:'no-store'});
       if(!r.ok)throw Error('Open Weave through Launch Weave.cmd');
       this.key=(await r.json()).key;
-      const response=await fetch('/events',{headers:{'X-Weave-Key':this.key},cache:'no-store'});
+      const response=await fetch('/events',{headers:{'X-Weave-Key':this.key,'X-Weave-View':this.client},cache:'no-store'});
       if(!response.ok)throw Error('Could not open the shared stream');
       const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
       let rest='';
@@ -32,13 +32,15 @@ class LiveSession {
         for(const line of lines)if(line)this.receive(JSON.parse(line));
       }
     }catch(err){
-      this.ready=false;this.pending=null;$('#sync').textContent='Reconnecting…';
+      this.sharing=false;this.lastImage=null;this.ready=false;this.pending=null;$('#sync').textContent='Reconnecting…';
       AdviceUI.refreshStatus();
       if(drawer==='ai')renderDrawer();
       setTimeout(()=>this.start(),2200);
     }
   }
   receive(packet){
+    if(packet.type==='canvas-request'){CanvasImage.respond(this,packet);return;}
+    if(Object.hasOwn(packet,'canvasClient'))this.sharing=packet.canvasClient===this.client;
     if(gesture && packet.type!=='presence'){this.deferred.push(packet);return;}
     if(packet.type==='presence' && packet.revision!==s.revision)return;
     const first=packet.type==='state',changed=packet.type==='change';
@@ -141,7 +143,8 @@ class LiveSession {
     const additions=changed(after,before),removed=changed(before,after);
     const cards=(d,rules,title)=>rules.map(r=>`<h3>${title} · ${esc(r.name)}</h3>${rulePictures(d,r)}`).join('');
     this.reviewDialog=p.id;
-    modal('Review assumptions',`<div data-review-axiom>${axiomBadge} · ${esc(after.name)}</div>
+    modal('Review assumptions',`<div data-review-axiom>${additions.length||removed.length?axiomBadge:'Category structure'} · ${esc(after.name)}</div>
+      ${!M.same(s.doc.math.structure,p.doc.math.structure)?'<h3>Before</h3><p>'+esc(StructureUI.summary(s.doc))+'</p><h3>After</h3><p>'+esc(StructureUI.summary(p.doc))+'</p>':''}
       <p>These changes affect the equations available to you and the agent. Free-theory comparisons stay separate.</p>
       <div class="assumptionReview">${cards(s.doc,removed,'Remove')}${cards(p.doc,additions,'Add')}</div>
       <p>${esc(p.message||p.reason||p.label)}</p>
@@ -213,6 +216,7 @@ class LiveSession {
       <p>${this.access==='review'?'You approve every proposed change.':this.access==='direct'?'An agent can edit or request approval. Changing assumptions always needs review.':'The agent may inspect the diagram. Edits and highlights are paused.'}</p>
       ${p?`<div class="proposal"><h3>Proposed · ${esc(p.kind)}</h3><strong>${esc(p.label)}</strong><p>${esc(p.message||p.reason||'')}</p>${proposed}${!p.changesAssumptions?btn('inspectPlan','book',p.steps?'Inspect steps':'Inspect change','','wide outline full'):''}<div class="row">${review}${btn('reject','close','','Reject proposal')}</div></div>`:''}
       ${!p&&!this.run?AdviceUI.panel():''}
+      ${CanvasImage.panel(this)}
       <h3>MCP activity</h3><p>${agent.active?'An MCP client has accessed this session.':'No client has read this session yet. For a scripted rehearsal, open Try MCP demo.cmd.'}</p>
       ${agent.message && agent.message!==p?.message?`<p class="agentNote">${esc(agent.message)}</p>`:''}
       <h3>Human selection</h3><p class="ids">${esc(selected.join(', ')||'Nothing selected')}</p>

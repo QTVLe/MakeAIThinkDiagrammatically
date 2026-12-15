@@ -35,8 +35,23 @@ const R=require('../rules.js');
     console.log('PASS Merged a portable library without touching the board, opened both sides, composed and renamed a rule and expanded it');
     await tap('[data-act=theoryTab][data-id=symbols]');
     await tap('.generatorDef [data-act=editSymbol][data-id=P]');
-    assert.equal(await ev("dialog.querySelectorAll('[data-add]').length"),0);
-    assert.match(await ev('dialog.innerText'),/A projector/);
+    assert.ok(await ev("dialog.querySelectorAll('[data-add]').length>0"));
+    assert.match(await ev('dialog.innerText'),/A projector will keep the original symbol/);
+    const bound=await ev('s.doc');
+    await tap('dialog [data-side=inputs][data-remove="0"]');await submit();
+    const changed=await ev('s.doc'),newId=changed.math.generators.at(-1).id;
+    assert.deepEqual(changed.math.generators.at(-1).inputs,[]);
+    assert.deepEqual(changed.math.generators.find(g=>g.id==='P').inputs,['X']);
+    assert.deepEqual(changed.theory.rules,bound.theory.rules);
+    const edited=changed.math.nodes.filter(n=>n.generator===newId);
+    assert.equal(edited.length,2);
+    for(const n of edited){
+      assert.equal(changed.math.wires.filter(w=>w.to[0]===n.id).length,0);
+      assert.equal(changed.math.wires.filter(w=>w.from[0]===n.id).length,1);
+    }
+    await key('z',2);await waitFor('!Motion.active');assert.deepEqual(await ev('s.doc'),bound);
+    console.log('PASS Removing a used port updated both occurrences, preserved the equation and closed every tail. One undo restored the exact drawing.');
+    await tap('.generatorDef [data-act=editSymbol][data-id=P]');
     await tap('dialog [data-act=copySymbol]');await tap('dialog [data-side=inputs][data-add=Y]');
     await tap('dialog [data-side=inputs][data-shift="-1"]:not(:disabled)');
     await screenshot('edit-signature');await submit();

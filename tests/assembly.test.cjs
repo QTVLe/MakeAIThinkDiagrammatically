@@ -25,7 +25,9 @@ test('Tensor and composition use explicit boundary order and preserve signs, IDs
   const state=d=>d.math.nodes.find(n=>n.sourceAt!==undefined);
   assert.equal(state(A.combine(other,mono,'tensor').document).sourceAt,2);
   assert.equal(state(A.combine(mono,other,'tensor').document).sourceAt,0);
-  assert.throws(()=>A.combine(mono,mono,'tensor'),/Two states/);
+  const both=A.combine(mono,mono,'tensor').document;
+  assert.equal(M.sourceRow(both).length,4);assert.equal(typed(both),true);
+  assert.deepEqual(both.math.initialRow.map(k=>M.node(both,k).kind),['box','input','box','input']);
   assert.throws(()=>A.combine(id(mono,['A']),mono,'compose'),/middle/);
   const bent=A.combine(id(small,['A','B']),small,'compose').document;
   assert.ok(bent.math.wires.some(w=>bent.geometry.wires[w.id].bends.length===47));

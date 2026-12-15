@@ -101,7 +101,7 @@ function compareStep(){
   }
   const brief={
     'user axiom':'This replacement assumes the named equation in this theory.',
-    verified:'The free braided checker reproduced this move.',
+    verified:'The kernel reproduced this move under the recorded structures.',
     geometry:'The ordered graph and user axioms are unchanged.',
     construction:'This changes a drawing or its definitions.',
     exploratory:'No mathematical justification has been certified for this edit.'

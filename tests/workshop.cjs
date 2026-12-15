@@ -80,8 +80,8 @@ const {launch}=require('../server.cjs'),R=require('../rules'),Recording=require(
     assert.deepEqual(finished.document,work);
     assert.equal(finished.math.nodes.filter(n=>n.generator==='P').length,1);
     assert.equal(finished.math.nodes.filter(n=>n.generator==='Q').length,2);
-    assert.equal((await cli.call('compare_diagrams',{target:start.document})).status,'unknown');
-    console.log('PASS Browser entered an equation, composed six p boxes, selected the central pair and reviewed five exact scripted MCP steps. The free result stays unknown.');
+    assert.equal((await cli.call('compare_diagrams',{target:start.document})).status,'disproved');
+    console.log('PASS Browser entered an equation, composed six p boxes, selected the central pair and reviewed five exact scripted MCP steps. Generator count separates the free terms.');
     await key('z',2);await commit(10);
     assert.equal((await read()).math.nodes.filter(n=>n.generator==='P').length,2);
     await key('y',2);await commit(11);

@@ -42,7 +42,7 @@ function inspectProposal(){
     dialog.classList.add('rulePreview');
     const draw=()=>{
       const e=events[index];
-      const label=e.kind==='verified'?'Verified in the free braided theory':e.kind==='user axiom'?'User axiom':
+      const label=e.kind==='verified'?'Verified by the kernel':e.kind==='user axiom'?'User axiom':
         e.kind==='geometry'?'Geometry':e.kind==='construction'?'Construction':'Exploratory';
       const why=e.reason||({
         geometry:'The ordered diagram and user axioms stay unchanged.',

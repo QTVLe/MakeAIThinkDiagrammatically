@@ -18,24 +18,25 @@ function readSession(file) {
   M.validate(s.doc);
   M.ensure(Number.isSafeInteger(s.revision)&&s.revision>=0,'Invalid saved revision');
   for(const e of [...s.past,...s.future,...s.events]){M.validate(e.before);M.validate(e.after);}
-  return s;
+  return require('./recording.js').restore(s);
 }
-const assets=['index.html','style.css','sketchbook.css','sketchbook.js','assembly.js','theory.css','examples.js','theory-ui.js','equations.js','studio.js','lessons.js','timeline.js','editing.js','studio.css','weave.svg','model.js','geometry.js','cuts.js','block-law.js','compare.js','theory.js','rules.js','motion.js','recording.js','presentation.js','playback.js','journal.js','view.js','workspace.js','live.js','review.js','advice.js','inbox.js','advice-ui.js'];
+const assets=['index.html','style.css','sketchbook.css','sketchbook.js','assembly.js','theory.css','examples.js','theory-ui.js','equations.js','studio.js','lessons.js','timeline.js','editing.js','studio.css','weave.svg','model.js','kernel.js','verification.js','proof-ui.js','proof.css','night.css','duals.js','structures.js','structure-ui.js','pen.js','canvas-image.js','strands.js','strand-ui.js','geometry.js','cuts.js','block-law.js','compare.js','theory.js','rules.js','motion.js','recording.js','presentation.js','playback.js','journal.js','view.js','workspace.js','live.js','review.js','advice.js','inbox.js','advice-ui.js'];
 const mime={html:'text/html',css:'text/css',svg:'image/svg+xml',js:'text/javascript'};
 const keyEqual=(k,t)=>typeof k==='string'&&Buffer.byteLength(k)===Buffer.byteLength(t)&&crypto.timingSafeEqual(Buffer.from(k),Buffer.from(t));
 function launch({port=PORT,folder=runtime,advisor}={}) {
   const filename=path.join(folder,'session.json'),credentials=path.join(folder,'access.json');
   fs.mkdirSync(folder,{recursive:true,mode:0o700});
   const human=token(),ai=token(),instance=M.id('local'),clients=new Set();
-  let inbox;
+  let inbox,images;
   const room=new Room({initial:readSession(filename),persist:s=>atomic(filename,s),emit:packet=>{
     inbox?.refresh();
-    const line=JSON.stringify(packet)+'\n';
+    const line=JSON.stringify({...packet,canvasClient:images?.tab||null})+'\n';
     for(const c of clients){
       if(c.writableLength>MAX)c.destroy();
       else c.write(line);
     }
   }});
+  images=new (require('./canvas-link.cjs').CanvasLink)(room,clients);
   let base;
   inbox=new Inbox({room,folder,port:()=>server.address().port,advisor});
   const server=http.createServer(async(req,res)=>{
@@ -65,9 +66,11 @@ function launch({port=PORT,folder=runtime,advisor}={}) {
     if(!role&&!advice)return reject();
     if(req.method==='GET'&&p==='/events'&&role==='human'){
       res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Connection':'keep-alive'});
+      const tab=req.headers['x-weave-view'];
+      if(typeof tab==='string'&&/^tab_[a-zA-Z0-9_-]{1,60}$/.test(tab))res.weaveTab=tab;
       clients.add(res);
       res.write(JSON.stringify({type:'state',...room.snapshot()})+'\n');
-      res.on('close',()=>clients.delete(res));return;
+      res.on('close',()=>{clients.delete(res);if(res.weaveTab)images.close(res.weaveTab);});return;
     }
     if(req.method!=='POST'||p!=='/command'||req.headers['content-type']?.split(';')[0]!=='application/json')return reject();
     if(role==='human'&&req.headers.origin!==base)return reject();
@@ -88,6 +91,15 @@ function launch({port=PORT,folder=runtime,advisor}={}) {
         if(role!=='human')return reject();
         inbox.guardEdit(a);
       }
+      if(a?.op==='share_canvas'||a?.op==='canvas_frame'){
+        if(role!=='human')return reject();
+        return reply(200,a.op==='share_canvas'?images.share(a):images.submit(a));
+      }
+      if(a?.op==='get_canvas'){
+        if(role!=='ai')return reject();
+        if(!room.agent.active){room.agent.active=true;room.signal();}
+        return reply(200,await images.read(a));
+      }
       const answer=room.handle(a,role);
       if(a.op==='presence'&&a.ids)inbox.refresh();
       return reply(200,answer);
@@ -105,7 +117,7 @@ function launch({port=PORT,folder=runtime,advisor}={}) {
       try{atomic(credentials,{instance,port:server.address().port,key:ai});}
       catch(e){clearInterval(heartbeat);server.close();reject(e);return;}
       const close=()=>{
-        clearInterval(heartbeat);clearTimeout(room.timer);
+        clearInterval(heartbeat);clearTimeout(room.timer);images.close();
         for(const c of clients)c.end();
         try{if(JSON.parse(fs.readFileSync(credentials,'utf8')).instance===instance)fs.unlinkSync(credentials);}catch{}
         return Promise.all([inbox.close(),new Promise(r=>{server.close(r);server.closeAllConnections();})]);
