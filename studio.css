@@ -11,6 +11,19 @@
 .issueCard .issueItem{padding:0;min-height:auto;align-items:center}
 .issueCard .issueItem:hover:not(:disabled){color:#8f4f1a;background:transparent}
 .issueCard p{margin:5px 0}
+.strandWarning{cursor:pointer}
+.strandWarning:hover circle{stroke:#ffd99c;stroke-width:3}
+.crossFix .compareRule .diagramThumb{height:clamp(120px,28vh,280px);margin-top:5px}
+.crossFix .compareRule{margin:10px 0 12px}
+.crossFix .fixModes,.crossFix .fixSign{display:flex;align-items:center;gap:10px;margin-top:8px}
+.crossFix .fixSign b{width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.crossFix button{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;gap:8px;padding:5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px}
+.crossFix button[aria-pressed=true]{background:#e5effe;border-color:#4878cf;color:#183e87}
+html[data-theme=dark] .crossFix button[aria-pressed=true]{background:#213e68;color:#edf5ff;border-color:#72a8ff}
+.crossFix button:hover{border-color:#6e95c8}
+.crossFix button svg{width:32px;height:28px}
+.crossFix #fixInfo{margin-top:10px;font-size:13px;line-height:1.55}
+@media(max-width:480px){.crossFix button{font-size:12px;gap:4px}.crossFix .fixSign,.crossFix .fixModes{gap:5px}.crossFix .fixSign b{width:14px}.crossFix button svg{width:23px}}
 .repairActions{display:flex;gap:7px;flex-wrap:wrap}
 .repairActions button{background:white;border:1px solid #e6dfd4}
 .repairActions button:hover:not(:disabled){background:#fff8f0}

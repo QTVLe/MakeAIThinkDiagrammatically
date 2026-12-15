@@ -54,7 +54,7 @@ var View=((M,G)=>{
         ${stroke(path,c,15,'class="halo"')}${stroke(path,c,5.5)}
         ${bad?stroke(path,'#fff6ea',2.4,'stroke-dasharray="4 8"'):''}
         ${stroke(path,'transparent',Math.max(18,16/scale),'class="hit"')}</g>`);
-      if(bad){const mid=ps[24];warnings.push(`<g transform="translate(${mid.x},${mid.y})" pointer-events="none"><circle r="10" fill="#c34721" stroke="white" stroke-width="2"/><text text-anchor="middle" y="4" font-size="13" fill="white">!</text></g>`);}
+      if(bad){const mid=ps[24];warnings.push(`<g transform="translate(${mid.x},${mid.y})" data-fix-wire="${w.id}" class="strandWarning"><title>Review this strand</title><circle r="10" fill="#c34721" stroke="white" stroke-width="2"/><text text-anchor="middle" y="4" font-size="13" fill="white">!</text></g>`);}
     }
     for(const n of m.nodes) {
       const k=n.id,b=g.nodes[k],w=b.width,h=b.height,isSelected=sel.has(k),accent=marked.has(k)?'#8355d7':'#3662df';

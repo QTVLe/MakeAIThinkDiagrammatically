@@ -253,7 +253,7 @@ var Geometry = ((M) => {
       const ps=points(d,w);
       strands.push({id:w.id,ps,w});
       if(ps.some((p,i)=>i>0 && p.y<=ps[i-1].y)){
-        issue('reverse','A strand turns back or runs sideways',[w.id]);
+        issue('reverse',ps.at(-1).y<=ps[0].y?'The receiving end is level with or above the start':'A bend doubles back between its ports',[w.id]);
         badWires.add(w.id);
       }
       if(crossPoints(ps,ps,true).length)issue('loop','A strand crosses itself',[w.id]);
@@ -303,7 +303,7 @@ var Geometry = ((M) => {
   function promote(d,h,sign,maxRadius=52) {
     ensure(h?.convertible,'Separate these strands first, then insert a crossing');
     const wa=M.wire(d,h.a),wb=M.wire(d,h.b),p=points(d,wa),q=points(d,wb);
-    ensure([p,q].every(ps=>ps.every((s,i)=>!i||s.y>ps[i-1].y)),'Make the two strands descend first');
+    ensure([p,q].every(ps=>ps.every((s,i)=>!i||s.y>ps[i-1].y)),'A wire folds back between its ports. Choose Repair crossing to space the strands and preserve the crossing.');
     const half=Math.min(maxRadius,...[p,q].flatMap(ps=>[(h.y-ps[0].y)*0.76,(ps[N].y-h.y)*0.76]));
     ensure(half>=13,'Move this intersection further from its endpoints');
     function atY(ps,y){

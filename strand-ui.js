@@ -141,6 +141,99 @@ var StrandUI=(()=>{
     if(!plan)return message('No geometry-only repair was found. Check the types or use the marked ports.',4700);
     previewBatch(plan.title,'This repairs the drawing while keeping the ordered port graph, generators and braid signs unchanged.',plan.commands,[],'Apply repair');
   }
+  function explain(d,w){
+    if(!w)return 'Select a strand to see its endpoints.';
+    const a=M.node(d,w.from[0]),b=M.node(d,w.to[0]);
+    const source=G.port(d,'from',w.from),target=G.port(d,'to',w.to);
+    if(source.y>=target.y){
+      if(!M.boundary(b)&&M.signature(d,b).bend==='cap')return 'One end reaches the cap from below. Move the cap below both ends or lift the ends above it.';
+      if(!M.boundary(a)&&M.signature(d,a).bend==='cup')return 'One end goes above the cup. Move the cup above both ends or lower the ends.';
+      if(M.boundary(a)&&M.boundary(b))return 'The output is above or level with the input. Pull one end around the other to add a turn, or restore their height order.';
+      if(M.boundary(a))return 'The loose input must start above '+workingTitle(d,b)+'. Drag it up, or preview a repair.';
+      if(M.boundary(b))return 'The loose output must end below '+workingTitle(d,a)+'. Drag it down, or preview a repair.';
+      return 'Move '+workingTitle(d,b)+' below '+workingTitle(d,a)+'. Clearing bends alone leaves both ports where they are.';
+    }
+    if(G.retrace(G.points(d,w)).first)return 'This strand doubles back between its ports. Preview a repair to relax the kink. Choose Bend for a typed cup or cap.';
+    return 'Review the proposed path. Removing hand-drawn bends leaves both ports where they are.';
+  }
+  function wireHelp(id){
+    const d=s.doc,w=M.wire(d,id);
+    if(!w||preview)return;
+    const problem=report.issues.find(i=>i.ids.includes(id));
+    if(problem?.code==='type'){
+      select([id]);if(drawer!=='status')toggleDrawer('status');fit([id]);return;
+    }
+    const hit=report.hits.find(h=>h.convertible&&(h.a===id||h.b===id));
+    if(hit)return crossingRepair(hit);
+    const plan=Strands.repair(d,[id]);
+    const reason=explain(d,w);
+    if(plan)return previewBatch('Repair strand',reason+' '+plan.title+'. The mathematical diagram stays the same.',
+      plan.commands,[id],'Apply repair');
+    select([id]);if(drawer!=='status')toggleDrawer('status');fit([id]);
+    message(reason,6200);
+  }
+  function crossingRepair(h){
+    if(preview)return;
+    const d=s.doc,revision=s.revision,ids=[h.a,h.b];
+    const matches=report.hits.filter(p=>ids.includes(p.a)&&ids.includes(p.b));
+    const count=matches.length,plural=count!==1,remedy=Strands.repair(d,ids);
+    let plan=null,problem='',mode='braid',points=matches;
+    // An alternating sign proposal keeps the same material strand over.
+    // These remain choices in a preview until the user accepts them.
+    const signs=matches.map((_,i)=>i%2?-1:1);
+    function trySigns(){
+      try{plan=Strands.crossing(d,h,signs);points=plan.points;problem='';}
+      catch(e){plan=null;problem=e.message;}
+    }
+    trySigns();
+    if(!plan&&remedy)mode='clear';
+    const warn=ids.map(id=>M.wire(d,id)).find(w=>w&&report.badWires.has(w.id));
+    const reason=warn?explain(d,warn):plural?'These strands meet more than once. Choose a crossing at each numbered point.':'Space the strands apart so the crossing fits between the ports.';
+    const before=G.inspect(d),index=before.hits.map(p=>points.findIndex(q=>Math.hypot(p.x-q.x,p.y-q.y)<.1)+1);
+    let j=0;
+    const picture=theoryThumb(d).replace(/>\?<\/text>/g,()=>'>'+(index[j++]||'?')+'</text>');
+    const current=()=>mode==='braid'?plan:remedy;
+    const subject=plural?count+' crossings':'crossing';
+    const toggle=(name,label)=>'<button type="button" data-remedy="'+name+'">'+label+'</button>';
+    theoremUI.expected=revision;
+    modal('Repair '+subject,'<div class="crossFix"><p>'+esc(reason)+'</p>'+
+      (plan&&remedy?'<div class="fixModes">'+toggle('braid',plural?'Keep crossings':'Keep crossing')+toggle('clear','Untangle only')+'</div>':'')+
+      '<div class="compareRule"><div><h3>Drawing</h3>'+picture+'</div><div><h3>Preview</h3><div id="crossAfter"></div></div></div>'+
+      '<div id="fixSigns"></div><p id="fixInfo" aria-live="polite"></p></div>',()=>{
+        M.ensure(s.revision===revision&&!preview,'The drawing changed. Close and reopen this preview.');
+        const chosen=current();
+        M.ensure(chosen,'Choose a repair first.');
+        const ok=edit(chosen.commands,chosen.keys||ids);
+        if(ok){if(live?.pending)live.pending.load=true;else fit();}
+        return ok;
+      },'Apply repair');
+    dialog.classList.add('rulePreview');
+    const signButton=(i,sign,label)=>'<button type="button" data-order="'+i+'" data-start="'+sign+'">'+V.braidIcon(sign)+label+'</button>';
+    $('#fixSigns').innerHTML=plan?signs.map((_,i)=>'<div class="fixSign"><b>'+ (i+1) +'</b>'+
+      signButton(i,1,'Left over')+signButton(i,-1,'Left under')+'</div>').join(''):'';
+    function draw(){
+      const selected=current(),applying=mode==='braid';
+      $('#fixSigns').hidden=!applying;
+      for(const b of $$('[data-remedy]'))b.setAttribute('aria-pressed',String(b.dataset.remedy===mode));
+      for(const b of $$('#fixSigns button'))b.setAttribute('aria-pressed',String(signs[+b.dataset.order]===+b.dataset.start));
+      const area=$('#crossAfter'),button=$('dialog [type=submit]');
+      button.disabled=!selected;
+      button.textContent=applying?'Apply '+subject:'Apply repair';
+      const tail=selected?.after?G.inspect(selected.after).issues.length:0;
+      area.innerHTML=selected?theoryThumb(selected.after):'<p class="repair">'+esc(problem)+'</p>';
+      $('#fixInfo').textContent=applying?(plan?
+        'Construction · '+(plan.reordered?'Adopts the drawn boundary order. ':'')+(plan.scope==='layout'?'Rearranges all layers. ':'Repositions just this pair. ')+
+        (plural?'Read top to bottom. Each choice refers to the strand entering from the left. ':'')+'Undo restores the sketch.':
+        'No crossing was added. Try repositioning a loose end or the nearby bend.'):
+        (problem?problem+' ':'')+'Geometry only · '+remedy.title+'. Unmarked crossings are sketches. Existing signed crossings stay in the diagram.'+
+        (tail?' Other issues remain.':'');
+    }
+    $$('[data-remedy]').forEach(b=>b.onclick=()=>{mode=b.dataset.remedy;draw();});
+    $$('#fixSigns button').forEach(b=>b.onclick=()=>{
+      signs[+b.dataset.order]=+b.dataset.start;trySigns();draw();
+    });
+    draw();
+  }
   function fixMismatch(i){
     const problem=report.issues[i],w=problem&&M.wire(s.doc,problem.ids[0]);
     if(!w)return;
@@ -265,11 +358,12 @@ var StrandUI=(()=>{
       if(n?.kind==='box')edit({type:'curve',id:n.generator,curve:!Duals.curve(s.doc,n)});
     };
     actions.repairNow=()=>repair();
+    actions.helpStrand=()=>wireHelp(selected[0]);
     actions.repairGap=()=>{
       const n=loneState(s.doc),gaps=n&&Strands.gaps(s.doc,n.id);
       if(gaps?.length===1)previewBatch('Position this state','This is the only input gap compatible with the current port order.',[gaps[0].command],[n.id],'Set position',false);
     };
     actions.repairType=b=>fixMismatch(+b.dataset.index);
   }
-  return {bind,objectTools,track,turnTarget,join,automatic,commit,drop,tile,halo,options,suggestion,gapHint,repair,settings};
+  return {bind,objectTools,track,turnTarget,join,automatic,commit,drop,tile,halo,options,suggestion,gapHint,repair,explain,wireHelp,crossingRepair,settings};
 })();

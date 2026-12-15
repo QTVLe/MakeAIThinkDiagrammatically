@@ -220,7 +220,7 @@ function statusBody(d){
   const {math:m}=d,ts=keys=>types(d,keys.map(k=>M.node(d,k).object));
   const advice={
     type:'Disconnect the marked wire or reconnect it to a port of the same type.',
-    reverse:'Move the receiving box below the source or smooth the curve.',
+    reverse:'Review both endpoints and the path between them.',
     loop:'A self-crossing has no interpretation in this theory. Smooth or redraw it.',
     alignment:'Separate the endpoints so their left-to-right order is visible.',
     order:'Move the endpoints back or explicitly adopt their drawn order.',
@@ -266,10 +266,10 @@ function statusBody(d){
     const fix=(act,label)=>panelButton(act,label,`data-index="${j}"`,'mutedLink');
     body+=`<article class="issueCard">
       <button class="issueItem" data-act="issue" data-index="${j}">${icon('issue')}${esc(i.message)}</button>
-      <p>${esc(advice[i.code]||'Select this issue to locate it on the board.')}</p>
+      <p>${esc(i.code==='reverse'?StrandUI.explain(d,M.wire(d,entry)):advice[i.code]||'Select this issue to locate it on the board.')}</p>
       <div class="repairActions">${fix('issue','Locate')}
         ${i.code==='type'?fix('disconnectIssue','Disconnect wire')+fix('repairType','Change one box…'):''}
-        ${['reverse','loop','collision'].includes(i.code)&&bends?.length?fix('smoothIssue','Smooth wire'):''}
+        ${['reverse','loop','collision'].includes(i.code)&&entry?fix('smoothIssue','Repair strand…'):''}
         ${i.code==='order'?fix('orderPreview','Use drawn order…'):''}
         ${i.code==='intersection'&&hit>=0?panelButton('pickHit','Choose crossing…',`data-index="${hit}"`,'mutedLink'):''}
       </div></article>`;
@@ -420,7 +420,7 @@ function wireStudio(){
     },
     choosePort:b=>beginConnector(report.open[+b.dataset.index]),
     disconnectIssue:b=>edit({type:'remove',ids:[issueWire(b)]},[]),
-    smoothIssue:b=>edit({type:'reshape',id:issueWire(b),bends:[]},[]),
+    smoothIssue:b=>StrandUI.wireHelp(issueWire(b)),
     orderPreview:()=>previewBatch('Change boundary order','This changes the mathematical order of the boundary to follow its current left-to-right placement.',
       [G.order(s.doc)],[],'Use drawn order'),
     pickHit:b=>resolveCross(+b.dataset.index),

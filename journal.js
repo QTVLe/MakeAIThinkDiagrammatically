@@ -18,6 +18,7 @@ var Journal = ((M,G)=>{
   }[c.type]||'Edit diagram');
   function batchLabel(commands){
     const added=commands.filter(c=>c.type==='add'),links=commands.filter(c=>c.type==='connect');
+    if(added.length>1&&added.every(c=>c.kind==='braid')&&links.length===2+2*added.length)return 'Mark '+added.length+' crossings · '+added.map(c=>c.sign===1?'+':'−').join(' ');
     if(added.length===1&&added[0].kind==='braid'&&links.length===4&&commands.some(c=>c.type==='remove'))return added[0].sign===1?'Mark crossing · left over':'Mark crossing · left under';
     if(!added.length&&links.length===1&&commands.some(c=>c.type==='remove'))return 'Reconnect wire';
     if(!added.length&&links.length===1&&commands.some(c=>c.type==='types'))return 'Connect wire to braid';
