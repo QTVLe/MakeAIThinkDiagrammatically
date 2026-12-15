@@ -149,6 +149,50 @@ var Duals=((M,G)=>{
     const after=M.apply(d,commands);
     return {commands,keys,after,other,mode,side,title:(mode==='snake'?'Double bend':mode==='cap'?'Evaluation':'Coevaluation')+' · '+label(after,other)};
   }
+  // Two existing ends can be closed without inventing a third boundary.
+  // Read the boundary order before looking at any drawing coordinates.
+  function pairing(d,ends){
+    ensure(Array.isArray(ends)&&ends.length===2&&ends[0]!==ends[1],'Choose two different loose ends.');
+    const both=ends.map(k=>node(d,k));
+    ensure(both.every(n=>n&&M.boundary(n))&&both[0].kind===both[1].kind,'Choose two inputs or two outputs.');
+    const cap=both[0].kind==='output',s=cap?1:-1,all=cap?d.math.outputs:d.math.inputs;
+    const ordered=all.filter(k=>ends.includes(k));
+    ensure(ordered.length===2&&all.indexOf(ordered[1])===all.indexOf(ordered[0])+1,'A bend joins neighboring ends. Move the middle strand with an explicit braid first.');
+    const types=ordered.map(k=>node(d,k).object),[x,y]=types.map(k=>level(d,k));
+    const labelPair=types.map(k=>label(d,k)).join(' ⊗ '),mode=cap?'Evaluation':'Coevaluation';
+    ensure(x.base===y.base&&y.power===x.power+s,
+      mode+' needs '+(cap?'X ⊗ Xᴿ':'Xᴿ ⊗ X')+' in that order. Found '+labelPair+'. '+(x.base===y.base&&y.power===x.power-s?'Try an explicit braid first.':'Keep both types and choose a matching dual.'));
+    return {cap,s,ordered,all,types,title:mode+' · '+labelPair};
+  }
+  function join(d,c){
+    const {cap,s,ordered,all,types,title}=pairing(d,c.ends);
+    const row=cap?null:M.sourceRow(d),side=cap?'to':'from',other=cap?'from':'to';
+    if(!cap)ensure(row&&row.indexOf(ordered[1])===row.indexOf(ordered[0])+1,
+      'Set the initial row so the two inputs are adjacent, with no state between them.');
+    ensure(c.apex===undefined||Number.isFinite(c.apex)&&Math.abs(c.apex)<=1e6,'Choose a finite height for the turn.');
+    const edges=ordered.map(k=>connected(d,k,side,0)),geo=d.geometry.nodes;
+    ensure(edges.every((w,i)=>w&&portType(d,other,w[other])===types[i]),'Repair the existing connections before bending these ends.');
+    const ends=ordered.map(k=>geo[k]),fixed=edges.map(w=>G.port(d,other,w[other]));
+    const span=ends[1].x-ends[0].x,x=(ends[0].x+ends[1].x)/2;
+    ensure(span>=12,'Space the ends apart in their recorded order first.');
+    const floor=Math.max(...fixed.map(p=>p.y*s))+18;
+    const ceiling=Math.min(...all.filter(k=>!geo[k].tip&&!ordered.includes(k)).map(k=>geo[k].y*s-16));
+    const height=Math.min(G.clamp(span*.44,26,102),ceiling-floor);
+    ensure(height>=24,cap?'Pull the other outputs lower to leave room for this evaluation.':'Pull the other inputs higher to leave room for this coevaluation.');
+    const desired=c.apex===undefined?Math.max(...ends.map(p=>p.y*s))+height*.45:c.apex*s;
+    const y=s*(G.clamp(desired,floor+height,ceiling)-height/2);
+    const fresh=supply(d),pair=structure(d,types[cap?0:1],'right',fresh);
+    const id=fresh('turn'),generator=cap?pair.cap:pair.cup;
+    const commands=[...pair.commands,{type:'remove',ids:ordered},
+      {type:'add',kind:'box',id,generator,x,y,width:span+40,height}];
+    edges.forEach((w,i)=>commands.push({type:'connect',id:w.id,from:cap?w.from:[id,i],
+      to:cap?[id,i]:w.to,bends:d.geometry.wires[w.id].bends}));
+    if(!cap){
+      const order=row.slice();order.splice(order.indexOf(ordered[0]),2,id);
+      commands.push({type:'order_sources',order});
+    }
+    return {after:M.apply(d,commands),commands:[c],keys:[id],title,turn:true};
+  }
   function curve(d,n){
     if(n.kind!=='box')return null;
     const def=signature(d,n);
@@ -158,6 +202,6 @@ var Duals=((M,G)=>{
     if(!def.outputs.length&&def.inputs.length===2)return 'cap';
     return null;
   }
-  return {level,dual,structure,snakes,contract,plan,curve};
+  return {level,dual,structure,snakes,contract,plan,pairing,join,curve};
 })(typeof module==='object'?require('./model'):Model,typeof module==='object'?require('./geometry'):Geometry);
 if(typeof module==='object')module.exports=Duals;

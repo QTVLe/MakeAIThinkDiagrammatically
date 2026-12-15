@@ -47,6 +47,15 @@ var Pen=(()=>{
     }
     return best;
   }
+  function returnEnd(d,g,q){
+    if(!g.anchor||!StrandUI.settings.turns)return null;
+    const pair=StrandUI.turnTarget(d,g.anchor,q);
+    if(pair)return pair;
+    // A Pencil may land on the port at the base of a short strand.
+    const b=nearest(d,q,g.anchor.side==='to'?'output':'input',g.anchor.w.id);
+    if(!b?.tail||G.dist(q,b.pos)>=G.dist(q,g.anchor.pos))return null;
+    return {pos:b.pos,ends:[g.anchor.end,b.end]};
+  }
   function track(g,e,q){
     const ps=g.ink;
     for(const sample of [...(e.getCoalescedEvents?.()||[]),e]){
@@ -55,10 +64,16 @@ var Pen=(()=>{
     }
     if(ps.length>1750)g.ink=ps.filter((_,i)=>i%2===0||i===ps.length-1);
     const side=q.y>g.p.y?'input':'output',snap=nearest(s.doc,q,side,g.anchor?.w.id);
+    const target=e.altKey?null:returnEnd(s.doc,g,q);
+    let marker='';
+    if(target){
+      try{marker=StrandUI.halo({...target,title:Duals.pairing(s.doc,target.ends).title});}
+      catch(error){marker=StrandUI.halo({...target,title:error.message,blocked:true});}
+    }
     const color=M.color(s.doc,g.inkObject),width=(3.2+(e.pointerType==='pen'?e.pressure*2.7:1))/view.z;
     const path=g.ink.map(p=>Math.round(p.x*10)/10+','+Math.round(p.y*10)/10).join(' ');
     $('#overlay').innerHTML='<polyline fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" opacity=".9" points="'+path+'"/>'+
-      (snap?StrandUI.halo({...snap,title:snap.object===g.inkObject?'Join '+M.label(s.doc,snap.object):'Different type · '+M.label(s.doc,snap.object),blocked:snap.object!==g.inkObject}):'');
+      (marker||(snap?StrandUI.halo({...snap,title:snap.object===g.inkObject?'Join '+M.label(s.doc,snap.object):'Different type · '+M.label(s.doc,snap.object),blocked:snap.object!==g.inkObject}):''));
   }
   function sample(points,monotone){
     // Stabilize tremor in material distance, preserving the two endpoints.
@@ -184,6 +199,13 @@ var Pen=(()=>{
     try{
       M.ensure(s.revision===g.inkRevision,'The board changed. Draw the stroke again.');
       const d=s.doc,ps=g.ink,box=free?null:outline(ps);
+      const pair=free?null:returnEnd(d,g,ps.at(-1));
+      if(pair){
+        const sign=g.anchor.side==='to'?1:-1;
+        const apex=sign*Math.max(...ps.map(p=>sign*p.y));
+        const depth=sign*apex-Math.max(sign*g.p.y,sign*ps.at(-1).y);
+        return StrandUI.commit(StrandUI.join(d,pair,depth*view.z>24?apex:undefined),ms);
+      }
       if(box){picker(box);return false;}
       let plan;
       if(!free&&StrandUI.settings.turns){

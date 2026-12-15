@@ -28,6 +28,7 @@ const commands={
   position_state:object({id:str,wire:str,side:{enum:['left','right']},order:{...array(str),description:'Provide either wire and side to place a zero-input box beside a live strand, or a complete initial row including that box.'}},['id']),
   order_sources:object({order:{...array(str),description:'All input boundary IDs in order, interleaved with every zero-input box without a pivot. Explicit initial tensor row for multiple states or scalars.'}},['order']),
   place_state:object({id:str,at:{type:['integer','null'],minimum:0,description:'Number of ordered inputs to the left of a zero-input state on the initial frontier. Null clears placement.'}},['id','at']),
+  join_duals:object({ends:{...array(str),minItems:2,maxItems:2,uniqueItems:true,description:'Two adjacent boundary occurrence IDs. Outputs X, Xᴿ give evaluation. Inputs Xᴿ, X give coevaluation.'},apex:{type:'number',description:'Optional y coordinate of the turn.'}},['ends']),
   bend_wire:object({wire:str,mode:{enum:['cup','cap','snake']},side:{enum:['left','right']},span:{type:'number',minimum:60,maximum:240}},['wire','mode','side']),
   set_structures:object({structure:object({format:{const:'weave-structures/1'},dagger:{type:'boolean'},pivotal:{type:'boolean'},twist:{enum:['none','balanced','ribbon']},unitaryTwist:{type:'boolean'}},['format','dagger','pivotal','twist','unitaryTwist'])},['structure']),
   dagger:object({}),

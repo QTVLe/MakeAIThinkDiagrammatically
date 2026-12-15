@@ -72,13 +72,14 @@ class LiveSession {
     if(changed||first){
       Motion.stop();
       const ours=changed && packet.client===this.client && this.pending?.request===packet.request;
-      const reset=ours&&this.pending.load;
+      const reset=ours&&this.pending.load,notice=ours&&this.pending.notice;
       if(ours){selected=this.pending.next;this.pending=null;}
       if(changed && !ours && !this.run && packet.event.actor==='ai')message(packet.event.label+' · AI',1700);
       refresh();
       if(first||reset)fit();
       if(ours)this.selection(selected);
       if(changed)showChange(s.events.at(-1));
+      if(notice&&!preview&&!this.run)undoNotice(notice,s.revision);
     }else if(!gesture){if(!Motion.active)paint();if(drawer==='ai')renderDrawer();}
     this.show();
   }

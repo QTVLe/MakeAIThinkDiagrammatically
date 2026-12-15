@@ -103,7 +103,8 @@ dialog .mapOption[hidden]{display:none}
 @supports(height:100dvh){html{height:100dvh}}
 @media(pointer:coarse){
  body{box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
- button{touch-action:manipulation}
+   button{touch-action:manipulation}
+  #message .undoApplied{min-height:44px;min-width:62px}
  input,select,textarea{font-size:16px!important}
  #board .hit{stroke-width:28px}
  #tools button,#context button,#zoom button,.segments button{min-height:42px;min-width:42px}

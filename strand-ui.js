@@ -28,7 +28,7 @@ var StrandUI=(()=>{
     modal('Canvas preferences',
       '<div class="row"><span>Appearance</span><button type="button" class="outline" id="toggleTheme"></button></div>'+
       check('over','Pull a strand over','A clean crossing becomes an explicit braid. The strand you pull passes over. Double-click it to flip. Hold Alt for an unresolved sketch.')+
-      check('turns','Bend around a dual','A deliberate U-turn creates a typed cup or cap. Left and right duals stay distinct. Hold Alt to sketch freely.')+
+      check('turns','Bend around a dual','A U-turn creates a typed cup or cap. Join neighboring dual outputs or inputs by dragging one tip onto the other. Left and right duals stay distinct. Hold Alt to sketch freely.')+
       '<p>Compatible ends snap together. A type change always asks first. Each accepted gesture is one undo step.</p>'+
       '<div class="actions">'+btn('close','','Done','','primary')+'</div>');
     const label=()=>$('#toggleTheme').textContent=settings.theme==='dark'?'Dark · switch to light':'Light · switch to dark';
@@ -66,10 +66,33 @@ var StrandUI=(()=>{
       try{previewBatch(plan.title,plan.detail,plan.commands,plan.keys,'Use new variant',false);}catch(e){message(e.message,4500);}
       return false;
     }
-    const ok=edit(plan.commands,plan.keys,ms);
+    const before=s.revision,ok=edit(plan.commands,plan.keys,ms);
     if(ok&&plan.turn){if(live?.pending)live.pending.load=true;else fit();}
-    if(ok)message(plan.title+' · Undo with Ctrl+Z',2450);
+    if(ok&&live?.pending)live.pending.notice=plan.title;
+    else if(ok&&s.revision>before)undoNotice(plan.title,s.revision);
     return ok;
+  }
+  function turnTarget(d,src,q){
+    if(!src?.end||!settings.turns)return null;
+    const kind=M.node(d,src.end).kind;
+    let distance=Math.min(G.clamp(23/view.z,10,42),G.dist(q,d.geometry.nodes[src.end])),result=null;
+    for(const k of d.math[kind+'s']){
+      if(k===src.end)continue;
+      const end=d.geometry.nodes[k],r=G.dist(q,end);
+      if(r>=distance)continue;
+      const target=Strands.movingEnd(d,k);
+      if(!target)continue;
+      distance=r;result={pos:end,ends:[src.end,k]};
+    }
+    return result;
+  }
+  function join(d,target,apex){
+    const {pos,ends}=target,c={type:'join_duals',ends,...(apex===undefined?{}:{apex})};
+    try{
+      const plan=Duals.join(d,c),check=Rules.sound(plan.after);
+      M.ensure(check.status==='derived',check.reason+' The original ends are unchanged.');
+      return {...plan,pos};
+    }catch(e){return {pos,blocked:true,title:e.message};}
   }
   function track(g,d,q,free){
     g.dock=null;
@@ -77,7 +100,8 @@ var StrandUI=(()=>{
     try{
       if(g.kind==='move'){
         const src=Strands.movingEnd(d,g.key);
-        if(src)g.dock=drop(src,q);
+        const pair=turnTarget(d,src,q);
+        if(src)g.dock=pair?join(d,pair):drop(src,q);
       }else if(g.kind==='bend')g.dock=Strands.along(d,M.wire(d,g.key),q,view.z);
       else if(g.kind==='connect')g.dock=Strands.portTail(d,g.fixed,q,view.z,g.oldWire);
     }catch(e){g.dock={blocked:true,title:e.message,pos:q};}
@@ -214,5 +238,5 @@ var StrandUI=(()=>{
     };
     actions.repairType=b=>fixMismatch(+b.dataset.index);
   }
-  return {bind,objectTools,track,automatic,commit,drop,tile,halo,options,suggestion,gapHint,repair,settings};
+  return {bind,objectTools,track,turnTarget,join,automatic,commit,drop,tile,halo,options,suggestion,gapHint,repair,settings};
 })();
