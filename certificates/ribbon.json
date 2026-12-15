@@ -1,0 +1,155 @@
+{
+  "format": "weave-proof/1",
+  "signature": {
+    "structure": {
+      "format": "weave-structures/1",
+      "dagger": false,
+      "pivotal": false,
+      "twist": "ribbon",
+      "unitaryTwist": false
+    },
+    "objects": [
+      "A",
+      "B",
+      {
+        "id": "dual1",
+        "base": "A",
+        "power": 1
+      }
+    ],
+    "generators": [
+      {
+        "id": "cap1",
+        "inputs": [
+          "A",
+          "dual1"
+        ],
+        "outputs": [],
+        "bend": "cap"
+      },
+      {
+        "id": "cup1",
+        "inputs": [],
+        "outputs": [
+          "dual1",
+          "A"
+        ],
+        "bend": "cup"
+      },
+      {
+        "id": "f",
+        "inputs": [
+          "A"
+        ],
+        "outputs": [
+          "B"
+        ]
+      },
+      {
+        "id": "twist1",
+        "inputs": [
+          "A"
+        ],
+        "outputs": [
+          "A"
+        ],
+        "op": {
+          "kind": "twist",
+          "inverse": false
+        }
+      },
+      {
+        "id": "twist2",
+        "inputs": [
+          "A"
+        ],
+        "outputs": [
+          "A"
+        ],
+        "op": {
+          "kind": "twist",
+          "inverse": true
+        }
+      },
+      {
+        "id": "twist3",
+        "inputs": [
+          "dual1"
+        ],
+        "outputs": [
+          "dual1"
+        ],
+        "op": {
+          "kind": "twist",
+          "inverse": false
+        }
+      },
+      {
+        "id": "twist4",
+        "inputs": [
+          "dual1"
+        ],
+        "outputs": [
+          "dual1"
+        ],
+        "op": {
+          "kind": "twist",
+          "inverse": true
+        }
+      }
+    ]
+  },
+  "start": {
+    "inputs": [
+      "A",
+      "dual1"
+    ],
+    "steps": [
+      {
+        "at": 0,
+        "generator": "twist1"
+      },
+      {
+        "at": 0,
+        "generator": "cap1"
+      }
+    ],
+    "outputs": []
+  },
+  "steps": [
+    {
+      "prefix": [],
+      "suffix": [],
+      "offset": 0,
+      "rule": {
+        "law": "ribbon",
+        "turn": "cap1",
+        "left": "twist1",
+        "right": "twist3",
+        "inputs": [
+          "A",
+          "dual1"
+        ]
+      },
+      "reverse": false
+    }
+  ],
+  "assumptions": [],
+  "end": {
+    "inputs": [
+      "A",
+      "dual1"
+    ],
+    "steps": [
+      {
+        "at": 1,
+        "generator": "twist3"
+      },
+      {
+        "at": 0,
+        "generator": "cap1"
+      }
+    ],
+    "outputs": []
+  }
+}

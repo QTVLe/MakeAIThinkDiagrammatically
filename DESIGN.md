@@ -1,6 +1,6 @@
 # Weave · project specification
 
-A local shared blackboard for typed processes in a **free strict braided monoidal category** and for working relative to named user equations. First interaction to test — open Naturality, pull anywhere on a colored strand, move f, flip the crossing, then undo. Empty board construction must work without an algebra menu. No cups, caps, traces, automatic proof search or required account.
+A local shared canvas for ordered processes in a strict braided monoidal category. Explicit dual turns, optional category structures and literal user equations extend the initial setting. Try moving f, drawing a strand, flipping a crossing and undoing. The canvas stays primary. Inspection and proof export are available on demand.
 
 ## Visual concept
 
@@ -35,14 +35,15 @@ The user can define literal relations on signed, ordered subdiagrams. Match one 
 
 ## Implemented architecture
 
-- `model.js` owns the versioned document, signature, ordered nodes, wires and structural validation. `geometry.js` handles material-coordinate pulls, intersection resolution, approximate drawing checks and fitting. `rules.js` derives a categorical expression and recognizes small local identities independently of the renderer.
+- `model.js` owns the ordered graph and completes typed strands at transaction boundaries. `geometry.js` handles material-coordinate pulls, sampling and fitting. `strands.js`, `strand-ui.js` and `pen.js` interpret magnetic ends, deliberate crossing gestures, bends, preview repairs and stylus input.
+- `kernel.js` checks typed words and certificates without importing graph, UI or network code. `verification.js` reads ordered cuts and constructs witnesses. `rules.js`, `duals.js` and `structures.js` propose supported moves. `proof-ui.js` presents evidence and `verify.cjs` checks it offline. [Trust boundaries](KERNEL.md)
 - `theory.js` and `cuts.js` validate the data-only schema, construct ordered cuts, perform literal matching and reconnect typed replacements. `block-law.js` generates two sides of a free naturality law from the signed graph and the generator signature alone. It shares the cut and layout machinery.
 - `theory-ui.js`, `equations.js`, `examples.js` and `compare.js` support equation capture, signature editing, named assumptions, numbered matches, thumbnails and comparison. `editing.js` and `studio.js` cover repairs, placement and selection. `lessons.js` follows real edits and `timeline.js` handles history clips and snapshot restoration.
 - `workspace.js` handles pointer and keyboard interactions. `view.js` renders SVG. `motion.js` follows actual typed strand routes while a box slides, cancels an inverse pair or performs a braid relation. For a named law, only the replaced region fades. A pair of identical unary endomorphisms moving into one follows the actual input and output strands. This motion only runs after an explicit use of the named axiom. Animation frames are visual and never enter the proof log.
 - `sketchbook.js` stores only explicitly saved copies in IndexedDB, with a tab-only fallback. `assembly.js` joins concrete port graphs using the boundary lists, rekeys added occurrences and checks the result before a construction preview. A saved copy cannot contribute implicit relations.
 - `journal.js` classifies atomic commands, including undo and redo. `recording.js` validates exported logs. `playback.js` keeps replay separate from the current drawing. `presentation.js` edits playback metadata on the copy and rechecks each witness before exporting a script-free illustrated calculation.
 - `server.cjs` serves a fixed list of assets and an authenticated local command endpoint on IPv4 loopback. `room.cjs` serializes revision checks, human gesture leases, proposals and timed actions. `live.js` reads a newline-delimited update stream and sends committed actions by POST. `review.js` reconstructs proposed intermediate drawings locally before approval. The browser performs pointer previews without waiting for the server.
-- `mcp.cjs` is a stdio adapter over that same command endpoint. `demo.cjs` is a separate client used to demonstrate the API without a model. [MCP](MCP.md) and [file format](FORMAT.md) describe the boundaries and limitations.
+- `mcp.cjs` adapts the same commands to stdio. `canvas-link.cjs` checks a tab opt-in and requests a revision-bound rendering from `canvas-image.js`. No screenshot of the desktop is needed. `demo.cjs` demonstrates the protocol with a scripted client. [MCP](MCP.md) and [file format](FORMAT.md) describe the interface.
 
 
 - `inbox.js` holds an explicit consent screen and one transient recommendation. `inbox.cjs` creates a separate revocable credential for the approved diagram, runs the fixed read-only client and checks the actual inspection against the reply. `advice.js` validates inert notes from memory or a file. `advice-ui.js` animates an isolated thumbnail and calls the ordinary checked human move after approval. The model never supplies executable operations through this channel.

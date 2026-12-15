@@ -2,7 +2,7 @@
 
 Weave is a local mathematical canvas. Draw a process, reshape a strand, try a move, then inspect the exact claim and its assumptions. The editor and its JavaScript checker work offline. AI collaboration is optional.
 
-**[Download this development branch](https://github.com/QTVLe/MakeAIThinkDiagrammatically/archive/refs/heads/weave-v3.zip)** · [Single-file editor](Weave-Lab.html) · [Theory and rules](THEORY.md) · [Local collaboration](MCP.md) · [Verification kernel](kernel.js)
+**[Download this development branch](https://github.com/QTVLe/MakeAIThinkDiagrammatically/archive/refs/heads/weave-v3.zip)** · [Single-file editor](Weave-Lab.html) · [Theory and rules](THEORY.md) · [Local collaboration](MCP.md) · [Checker guide](KERNEL.md) · [Verification kernel](kernel.js)
 
 ## Try the editor
 
@@ -26,11 +26,11 @@ The [tablet package](PORTABLE.md#tablet-edition) is an installable static editor
 - Define a named equation in **Theory** using two concrete sides with the same ordered boundary. Preview an exact occurrence in either direction. History records it as a **user axiom**. Changes to the same rule ID cannot retroactively justify a proof.
 - A typed term alone certifies no equality. Comparisons distinguish a checked equality, a separating witness and **Unknown**. With equations, choose **Check with current equations** to try a literal substitution or a finite scalar counterexample. There is no general proof search.
 
-[The kernel](kernel.js) has no imports. The [graph reader](verification.js) reconstructs the mathematical expression separately from the visual editor. Inspect or recheck an exported certificate with Node.js 22+.
+[Walk through the nine examples](KERNEL.md#five-minute-audit) to reproduce a free proof, a proof under a named assumption and a counterexample. [The kernel](kernel.js) has no imports. The [graph reader](verification.js) reconstructs the mathematical expression separately from the visual editor. Inspect or recheck an exported certificate with Node.js 22+.
 
 ```sh
-node verify.cjs proof.weave-proof.json
-node verify.cjs proof.weave-proof.json --against board.weave.json
+node verify.cjs certificates/naturality.json
+node verify.cjs certificates/naturality.json --against certificates/naturality-end.json
 ```
 
 The second form also checks the conclusion and its assumptions against the mathematical graph in a saved drawing. These checks are implemented in ordinary JavaScript and cover specific laws. They do not establish correctness of the program in a proof assistant.

@@ -1,0 +1,63 @@
+{
+  "format": "weave-separation/1",
+  "signature": {
+    "objects": [
+      "A",
+      "Ap",
+      "B",
+      "Bp"
+    ],
+    "generators": [
+      {
+        "id": "f",
+        "inputs": [
+          "A"
+        ],
+        "outputs": [
+          "Ap"
+        ]
+      },
+      {
+        "id": "g",
+        "inputs": [
+          "B"
+        ],
+        "outputs": [
+          "Bp"
+        ]
+      }
+    ]
+  },
+  "start": {
+    "inputs": [
+      "A",
+      "B"
+    ],
+    "steps": [
+      {
+        "at": 0,
+        "sign": 1
+      },
+      {
+        "at": 0,
+        "sign": 1
+      }
+    ],
+    "outputs": [
+      "A",
+      "B"
+    ]
+  },
+  "end": {
+    "inputs": [
+      "A",
+      "B"
+    ],
+    "steps": [],
+    "outputs": [
+      "A",
+      "B"
+    ]
+  },
+  "invariant": "artin"
+}

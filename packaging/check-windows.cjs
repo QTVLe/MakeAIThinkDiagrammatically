@@ -40,6 +40,18 @@ function extract(work){
     if(/\.json$/.test(file))JSON.parse(actual);
     if(/\.c?js$/.test(file))new (require('node:vm').Script)(actual,{filename:file});
   }
+  for(const [name,board,status,scope] of [
+    ['naturality','naturality-end',0,'free'],['assumed','map',0,'conditional'],
+    ['assumed','map-revised',2,'conditional'],['countermodel','map-revised',0,'presentation']
+  ]){
+    const result=require('node:child_process').spawnSync(path.join(folder,'App','node.exe'),
+      ['App/verify.cjs','certificates/'+name+'.json','--against','certificates/'+board+'.json'],
+      {cwd:folder,env:environment(work),encoding:'utf8',windowsHide:true,timeout:12000});
+    assert.equal(result.status,status,result.stderr);
+    const audit=JSON.parse(result.stdout);
+    assert.equal(audit.scope,scope);assert.ok(audit.valid);assert.equal(audit.current,status===0);
+  }
+  console.log('PASS · Bundled checker verified naturality, historical assumptions and a finite scalar counterexample.');
   const exe=fs.readFileSync(path.join(folder,'Weave.exe'));
   for(const enc of ['utf8','utf16le'])assert.ok(!exe.includes(Buffer.from(root,enc)));
   assert.equal(sha(fs.readFileSync(path.join(folder,'App','node.exe'))),pinned['node.exe']);

@@ -1,0 +1,247 @@
+{
+  "format": "weave/1",
+  "title": "Naturality",
+  "math": {
+    "objects": [
+      {
+        "id": "A"
+      },
+      {
+        "id": "B"
+      },
+      {
+        "id": "Ap"
+      },
+      {
+        "id": "Bp"
+      }
+    ],
+    "generators": [
+      {
+        "id": "f",
+        "inputs": [
+          "A"
+        ],
+        "outputs": [
+          "Ap"
+        ]
+      },
+      {
+        "id": "g",
+        "inputs": [
+          "B"
+        ],
+        "outputs": [
+          "Bp"
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "id": "a",
+        "kind": "input",
+        "object": "A"
+      },
+      {
+        "id": "b",
+        "kind": "input",
+        "object": "B"
+      },
+      {
+        "id": "outL",
+        "kind": "output",
+        "object": "Bp"
+      },
+      {
+        "id": "outR",
+        "kind": "output",
+        "object": "Ap"
+      },
+      {
+        "id": "F",
+        "kind": "box",
+        "generator": "f"
+      },
+      {
+        "id": "G",
+        "kind": "box",
+        "generator": "g"
+      },
+      {
+        "id": "beta",
+        "kind": "braid",
+        "types": [
+          "A",
+          "B"
+        ],
+        "sign": 1
+      }
+    ],
+    "wires": [
+      {
+        "id": "wa",
+        "from": [
+          "a",
+          0
+        ],
+        "to": [
+          "beta",
+          0
+        ]
+      },
+      {
+        "id": "wb",
+        "from": [
+          "b",
+          0
+        ],
+        "to": [
+          "beta",
+          1
+        ]
+      },
+      {
+        "id": "wf",
+        "from": [
+          "beta",
+          1
+        ],
+        "to": [
+          "F",
+          0
+        ]
+      },
+      {
+        "id": "wg",
+        "from": [
+          "beta",
+          0
+        ],
+        "to": [
+          "G",
+          0
+        ]
+      },
+      {
+        "id": "wl",
+        "from": [
+          "G",
+          0
+        ],
+        "to": [
+          "outL",
+          0
+        ]
+      },
+      {
+        "id": "wr",
+        "from": [
+          "F",
+          0
+        ],
+        "to": [
+          "outR",
+          0
+        ]
+      }
+    ],
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "outputs": [
+      "outL",
+      "outR"
+    ]
+  },
+  "geometry": {
+    "labels": {
+      "A": {
+        "label": "A",
+        "color": "#3066d9"
+      },
+      "B": {
+        "label": "B",
+        "color": "#e57035"
+      },
+      "Ap": {
+        "label": "A′",
+        "color": "#098d83"
+      },
+      "Bp": {
+        "label": "B′",
+        "color": "#9258ce"
+      },
+      "f": {
+        "label": "f"
+      },
+      "g": {
+        "label": "g"
+      }
+    },
+    "nodes": {
+      "a": {
+        "x": -168,
+        "y": -247,
+        "width": 0,
+        "height": 0
+      },
+      "b": {
+        "x": 168,
+        "y": -247,
+        "width": 0,
+        "height": 0
+      },
+      "outL": {
+        "x": -164,
+        "y": 245,
+        "width": 0,
+        "height": 0
+      },
+      "outR": {
+        "x": 164,
+        "y": 245,
+        "width": 0,
+        "height": 0
+      },
+      "F": {
+        "x": 124,
+        "y": 127,
+        "width": 90,
+        "height": 60
+      },
+      "G": {
+        "x": -124,
+        "y": 127,
+        "width": 90,
+        "height": 60
+      },
+      "beta": {
+        "x": 0,
+        "y": -67,
+        "width": 198,
+        "height": 158
+      }
+    },
+    "wires": {
+      "wa": {
+        "bends": []
+      },
+      "wb": {
+        "bends": []
+      },
+      "wf": {
+        "bends": []
+      },
+      "wg": {
+        "bends": []
+      },
+      "wl": {
+        "bends": []
+      },
+      "wr": {
+        "bends": []
+      }
+    }
+  }
+}

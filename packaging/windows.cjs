@@ -56,6 +56,8 @@ function packagedFiles(){
   add('Offline/Weave-3.0.html',offline);
   for(const [name,data] of Object.entries(shared))add('App/'+name,data);
   add('Quick start.html',local('guide.html'));
+  add('KERNEL.md',release('KERNEL.md'));
+  for(const file of ["certificates/naturality.json","certificates/naturality-end.json","certificates/ribbon.json","certificates/two-positive.json","certificates/assumed.json","certificates/countermodel.json","certificates/square.json","certificates/map.json","certificates/map-revised.json"])add(file,release(file));
   for(const name of ['host.cjs','data.cjs'])add('App/'+name,local(name));
   for(const name of ['verify.cjs','room.cjs','canvas-link.cjs','demo.cjs','advice.schema.json'])add('App/'+name,release(name));
   const server=release('server.cjs').split('function openBrowser(url)')[0].replace(/const profile=process\.env\.WEAVE_TEST_PROFILE;[\s\S]*?function atomic\(/,

@@ -1,0 +1,113 @@
+{
+  "format": "weave-proof/1",
+  "signature": {
+    "objects": [
+      "X",
+      "Y"
+    ],
+    "generators": [
+      {
+        "id": "P",
+        "inputs": [
+          "X"
+        ],
+        "outputs": [
+          "X"
+        ]
+      },
+      {
+        "id": "Q",
+        "inputs": [
+          "Y"
+        ],
+        "outputs": [
+          "Y"
+        ]
+      }
+    ]
+  },
+  "start": {
+    "inputs": [
+      "X"
+    ],
+    "steps": [
+      {
+        "at": 0,
+        "generator": "P"
+      },
+      {
+        "at": 0,
+        "generator": "P"
+      }
+    ],
+    "outputs": [
+      "X"
+    ]
+  },
+  "steps": [
+    {
+      "prefix": [],
+      "suffix": [],
+      "offset": 0,
+      "rule": {
+        "law": "axiom",
+        "id": "idempotent",
+        "inputs": [
+          "X"
+        ]
+      },
+      "reverse": false
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "idempotent",
+      "left": {
+        "inputs": [
+          "X"
+        ],
+        "steps": [
+          {
+            "at": 0,
+            "generator": "P"
+          },
+          {
+            "at": 0,
+            "generator": "P"
+          }
+        ],
+        "outputs": [
+          "X"
+        ]
+      },
+      "right": {
+        "inputs": [
+          "X"
+        ],
+        "steps": [
+          {
+            "at": 0,
+            "generator": "P"
+          }
+        ],
+        "outputs": [
+          "X"
+        ]
+      }
+    }
+  ],
+  "end": {
+    "inputs": [
+      "X"
+    ],
+    "steps": [
+      {
+        "at": 0,
+        "generator": "P"
+      }
+    ],
+    "outputs": [
+      "X"
+    ]
+  }
+}

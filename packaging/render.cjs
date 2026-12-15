@@ -3,6 +3,16 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.dirname(__dirname),dest=path.join(root,'dist');
 const sources=new Set([
+  "KERNEL.md",
+  "certificates/naturality.json",
+  "certificates/naturality-end.json",
+  "certificates/ribbon.json",
+  "certificates/two-positive.json",
+  "certificates/assumed.json",
+  "certificates/countermodel.json",
+  "certificates/square.json",
+  "certificates/map.json",
+  "certificates/map-revised.json",
   "advice-ui.js",
   "advice.js",
   "advice.schema.json",
