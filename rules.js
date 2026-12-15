@@ -165,8 +165,10 @@ var Rules=((M,G)=>{
     const top=Math.min(...group.map(t=>t.y-t.height/2),B.y-B.height/2);
     const bottom=Math.max(...group.map(t=>t.y+t.height/2),B.y+B.height/2);
     const maxH=Math.max(...group.map(t=>t.height));
-    ensure(bottom-top>B.height+maxH,'The crossing and boxes need more room');
-    B.y=down?top+B.height/2:bottom-B.height/2;
+    // Layout follows the four external leads. With one moving box its
+    // neighbour is fixed and the braid must stay on its side of that
+    // neighbour. Work in a signed coordinate increasing along the drag.
+    const dir=down?1:-1,h=B.contact?0:B.height,preferred=down?top+h/2:-bottom+h/2;
     const plans=[];
     for(const {id,i} of r.boxes){
       const s=signature(d,node(d,id)),j=1-i;
@@ -184,6 +186,28 @@ var Rules=((M,G)=>{
       const box=geo[id];
       box.x=B.x+((down?j:i)===1?1:-1)*Math.max(Math.abs(box.x-B.x),box.width/2+15);
       box.y=down?bottom-maxH/2:top+maxH/2;
+    }
+    const lead=i=>down?incoming(d,b.id,i).from:outgoing(d,b.id,1-i).to;
+    const tail=i=>down?outgoing(d,b.id,1-i).to:incoming(d,b.id,i).from;
+    const base=Math.max(...[0,1].map(i=>dir*G.port(d,down?'from':'to',lead(i)).y));
+    const ends=[0,1].map(i=>{
+      const p=plans.find(a=>a.i===i);
+      const end=p?(down?p.last.to:p.first.from):tail(i);
+      return dir*G.port(d,down?'to':'from',end).y;
+    });
+    const free=ends.map((y,i)=>y-base-(plans.some(a=>a.i===i)?maxH:0));
+    const gaps=free.map((_,i)=>plans.some(a=>a.i===i)?3:2);
+    const fit=Math.min(...free.map((v,i)=>v-gaps[i]*3));
+    ensure(fit>=(B.contact?0:24),'Move the outer ends apart to make space for the passing box.');
+    const height=Math.min(fit,h);
+    if(!B.contact)B.height=height;
+    const gap=Math.min(group.length===1?32:5,...free.map((v,i)=>(v-height)/gaps[i]));
+    const limit=Math.min(...free.map((v,i)=>v+base-height/2-(gaps[i]-1)*gap));
+    B.y=dir*G.clamp(preferred,base+height/2+gap,limit);
+    for(const {id,i} of plans){
+      const box=geo[id],neighbor=node(d,tail(1-i)[0]);
+      const align=group.length===1&&unary(d,neighbor)?geo[neighbor.id].y:box.y;
+      box.y=dir*G.clamp(dir*align,dir*B.y+height/2+box.height/2+gap,ends[i]-box.height/2-gap);
     }
     return plans.flatMap(a=>[a.first.id,a.mid.id,a.last.id]);
   }

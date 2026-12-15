@@ -31,7 +31,75 @@ var Motion=((M,G,V,R)=>{
     const a=ps[low],b=ps[high];
     return G.mix(a.x,b.x,G.clamp((y-a.y)/(b.y-a.y||1),0,1));
   }
-  function morph(before,after,rule) {
+  // Parameterize both halves of each strand by distance in height from
+  // the same crossing. Blending at absolute height alone can turn the X
+  // into two nearly coincident vertical tracks halfway through a slide.
+  function naturality(before,after,rule,tracks,fixed,selection){
+    const id=rule.braid,a=before.geometry.nodes[id],b=after.geometry.nodes[id];
+    function center(box,field){
+      if(box.contact)return box.y;
+      const [left,right]=[0,1].map(i=>tracks.find(k=>k.i===i)[field].ps);
+      let lo=box.y-box.height/2,hi=box.y+box.height/2;
+      for(let i=0;i<18;i++){
+        const y=(lo+hi)/2;
+        if(sampleX(left,y)<sampleX(right,y))lo=y;else hi=y;
+      }
+      return (lo+hi)/2;
+    }
+    const y0=center(a,'start'),y1=center(b,'end');
+    const pair=rule.boxes.length===2;
+    // Let the over-strand take the lead. The offset is zero at both
+    // endpoints. Each box travels monotonically even when scrubbing back.
+    for(const t of tracks)if(t.from){
+      const d={...before,math:{...before.math,nodes:[t.start.box],wires:[]},
+        geometry:{...before.geometry,nodes:{[t.start.box.id]:{...t.from,x:0,y:0}}}};
+      t.body=V.draw(d,selection,emptyReport);
+    }
+    const still=[V.draw(before,selection,emptyReport),V.draw(after,selection,emptyReport)];
+    const draw=(t,hand)=>{
+      if(t<=0||t>=1)return still[t<=0?0:1];
+      // Start as a free nudge, then bring the crossing into the pull.
+      const grip=hand?1-ease((t-.10)/.215):0;
+      const progress=t*(1-grip);
+      const cy=G.mix(y0,y1,progress),lift=16*t*t*(1-t)*(1-t);
+      const frames=tracks.map((k,index)=>{
+        // Remove the length occupied by the old box, blend its bare
+        // strand, then insert the box at its new material position.
+        const H=k.from?.height||0,upper=k.hi-H;
+        const m0=y0-(y0>k.from?.y?H:0),m1=y1-(y1>k.to?.y?H:0);
+        const m=G.mix(m0,m1,progress);
+        const sample=(ps,mid,box,y)=>{
+          const at=y<=m?G.mix(k.lo,mid,(y-k.lo)/(m-k.lo)):G.mix(mid,upper,(y-m)/(upper-m));
+          return sampleX(ps,box&&at>=box.y-H/2?at+H:at);
+        };
+        const raw=y=>G.mix(sample(k.start.ps,m0,k.from,y),sample(k.end.ps,m1,k.to,y),progress);
+        const f=t+(pair?(index?1:-1)*.172*lift:0);
+        const y=k.from?G.mix(G.mix(k.from.y,k.to.y,f),k.from.y+(hand?.dy||0),grip):0;
+        const shift=k.from?grip*(k.from.x+(hand?.dx||0)-raw(y-H/2)):0;
+        const x=k.from?raw(y-H/2)+shift:0;
+        const body=k.from?'<g data-slide-box="'+k.start.box.id+'" transform="translate('+x+' '+y+')">'+k.body+'</g>':'';
+        const xs=h=>{
+          if(!k.from)return raw(h);
+          const free=(h<y?y-k.lo:k.hi-y)-H/2,u=Math.max(0,Math.abs(h-y)-H/2);
+          const v=G.clamp(u/Math.max(.001,Math.min(25,free)),0,1);
+          return raw(y-H/2+Math.sign(h-y)*u*v*(2-v))+shift*(1-ease(u/Math.max(.001,free)));
+        };
+        const path=(l,h)=>G.path(Array.from({length:81},(_,j)=>{
+          const y=G.mix(l,h,j/80);return {x:xs(y),y};
+        }));
+        const paths=k.from?[[path(k.lo,y),k.color],[path(y,k.hi),k.next]]:[[path(k.lo,k.hi),k.color]];
+        const wire='<g class="wire" data-slide-track="'+k.i+'">'+paths.map(([p,c])=>
+          '<path d="'+p+'" stroke="'+c+'" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>').join('')+'</g>';
+        const bridge=index&&'<path class="bridge" d="'+path(Math.max(cy-26,k.lo),Math.min(cy+26,k.hi))+'" stroke="#fafbfd" stroke-width="17" fill="none"/>';
+        return {body,wire,bridge};
+      });
+      const [under,over]=frames;
+      return under.wire+under.body+over.bridge+over.wire+fixed+over.body;
+    };
+    draw.crossing=[y0,y1];
+    return draw;
+  }
+  function morph(before,after,rule,selection=[]) {
     const group=new Set(rule.ids),hidden=new Set(rule.ids);
     const braid=M.node(before,rule.braid||rule.ids[0]);
     const front=rule.rule==='yang-baxter'?rule.before.slice(Math.min(...rule.offsets),Math.min(...rule.offsets)+3):null;
@@ -50,25 +118,19 @@ var Motion=((M,G,V,R)=>{
     const back=M.clone(before);
     back.math.nodes=back.math.nodes.filter(n=>!hidden.has(n.id));
     back.math.wires=back.math.wires.filter(w=>!hidden.has(w.id));
-    const fixed=V.draw(back,[],emptyReport);
+    const fixed=V.draw(back,selection,emptyReport);
+    if(rule.rule==='naturality')return naturality(before,after,rule,tracks,fixed,selection);
     return t=>{
-      const u=ease(t),paths=[],boxes=[];
+      const u=ease(t),paths=[];
       tracks.forEach((a,index)=>{
-        const raw=y=>G.mix(sampleX(a.start.ps,y),sampleX(a.end.ps,y),u);
-        const f=a.from && rule.boxes.length>1?ease((t-.32*a.i)/.68):u;
-        const cy=a.from?G.mix(a.from.y,a.to.y,f):0;
-        const x=y=>a.from?G.mix(raw(cy),raw(y),ease((Math.abs(y-cy)-a.from.height/2)/Math.min(45,Math.max(1,Math.min(cy-a.lo,a.hi-cy)-a.from.height/2)))):raw(y);
-        const piece=(l,h)=>Array.from({length:85},(_,i)=>{const y=G.mix(l,h,i/84);return {x:x(y),y};});
-        if(index>0)paths.push(line(piece(a.lo,a.hi),'#fafbfd',18));
-        if(!a.from){paths.push(line(piece(a.lo,a.hi),a.color));return;}
-        // Stagger the boxes so each remains legible as it traverses the crossing.
-        const y=cy,b=a.from;
-        paths.push(line(piece(a.lo,y),a.color),line(piece(y,a.hi),a.next));
-        boxes.push(`<g transform="translate(${x(y)} ${y})"><rect x="${-b.width/2}" y="${-b.height/2}" width="${b.width}" height="${b.height}" fill="white" rx="13" stroke="#354355" stroke-width="1.8" filter="url(#shadow)"/>
-          <text y="10" text-anchor="middle" fill="#17253d" style="font:italic 34px var(--math)">${a.label}</text>
-          <circle cy="${-b.height/2}" r="4.8" fill="${a.color}" stroke="white" stroke-width="1.8"/><circle cy="${b.height/2}" r="4.8" fill="${a.next}" stroke="white" stroke-width="1.8"/></g>`);
+        const ps=Array.from({length:85},(_,i)=>{
+          const y=G.mix(a.lo,a.hi,i/84);
+          return {x:G.mix(sampleX(a.start.ps,y),sampleX(a.end.ps,y),u),y};
+        });
+        if(index>0)paths.push(line(ps,'#fafbfd',18));
+        paths.push(line(ps,a.color));
       });
-      return paths.join('')+fixed+boxes.join('');
+      return paths.join('')+fixed;
     };
   }
   // Trace each input and output up to the moving generator, and trace the
@@ -239,7 +301,7 @@ var Motion=((M,G,V,R)=>{
       }
       if(rule && ['naturality','cancel','yang-baxter'].includes(rule.rule)){
         const render=morph(a,b,rule);
-        return reverse?t=>render(1-t):render;
+        return t=>render(rule.rule==='naturality'?ease(reverse?1-t:t):reverse?1-t:t);
       }
     }
     if(M.same(before.math,after.math)&&M.same(before.geometry.labels,after.geometry.labels))return tween(before,after);
@@ -255,6 +317,17 @@ var Motion=((M,G,V,R)=>{
     if(matchMedia('(prefers-reduced-motion: reduce)').matches||ms<1)return finish(true);
     let render;
     try{render=frames(event);}catch{return finish(true);}
+    play(render,target,finish,ms);
+  }
+  // Finish only the small remainder of a hand-driven slide. Never replay
+  // its already travelled part when the local command is acknowledged.
+  function settle(flow,place,target,finish){
+    stop();
+    const {render,t}=flow,ms=Math.min(285,Math.abs(place-t)*440);
+    if(ms<12||matchMedia('(prefers-reduced-motion: reduce)').matches)return finish(true);
+    play(u=>render(G.mix(t,place,1-(1-u)**2)),target,finish,ms);
+  }
+  function play(render,target,finish,ms){
     const start=performance.now();
     current={finish,id:0};
     function tick(now){
@@ -265,5 +338,5 @@ var Motion=((M,G,V,R)=>{
     }
     tick(start);
   }
-  return {animate,stop,frames,get active(){return !!current;}};
+  return {animate,stop,frames,settle,slide:morph,get active(){return !!current;}};
 })(Model,Geometry,View,Rules);
