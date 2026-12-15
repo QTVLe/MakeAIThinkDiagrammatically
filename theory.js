@@ -476,6 +476,24 @@ var Theory=((M,G)=>{
     const keys=Object.keys(expected);
     return Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k)&&matchesBasis(value[k],expected[k]));
   }
+  // Keep the original full environment for recording validation. For the
+  // live status compare exactly the definitions reachable from the axiom,
+  // including primal object levels and the source of each derived map.
+  function dependencies(d,r){
+    const V=typeof module==='object'?require('./verification.js'):Verification;
+    const sig=V.signature(d.math),defs=new Map(sig.generators.map(g=>[g.id,g]));
+    const objects=new Set([...r.left.inputs,...r.left.outputs]);
+    const used=new Set([...r.left.steps,...r.right.steps].flatMap(s=>s.generator?[s.generator]:[]));
+    for(const id of used){
+      const g=defs.get(id);
+      for(const x of [...g.inputs,...g.outputs])objects.add(x);
+      if(g.op?.of)used.add(g.op.of);
+    }
+    for(const o of sig.objects)if(typeof o!=='string'&&objects.has(o.id))objects.add(o.base);
+    const K=typeof module==='object'?require('./kernel.js'):Kernel;
+    return {equation:V.assumption(r),structure:sig.structure||K.defaults,
+      objects:sig.objects.filter(o=>objects.has(o.id??o)),generators:sig.generators.filter(g=>used.has(g.id))};
+  }
   function assumption(event,live){
     if(!event.axiom||event.kind!=='user axiom')return null;
     const a=event.axiom,source=event.action==='undo'?event.after:event.before;
@@ -484,7 +502,7 @@ var Theory=((M,G)=>{
     const original=basis(source,rule);
     if(Object.hasOwn(a,'basis')&&!matchesBasis(a.basis,original))return {status:'invalid'};
     const current=live&&theory(live).rules.find(r=>r.id===rule.id);
-    const status=!live?'recorded':!current?'missing':same(original,basis(live,current))?'current':'changed';
+    const status=!live?'recorded':!current?'missing':same(dependencies(source,rule),dependencies(live,current))?'current':'changed';
     return {status,source,rule,basis:original,current};
   }
   function replace(d,c,api){

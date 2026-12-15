@@ -121,6 +121,20 @@ test('MCP review and stale revisions separate preview, live evidence and forged 
   assert.equal(ai({op:'check_proof',revision:1,proof:result.proof}).audit.valid,false);
   assert.equal(room.revision,1);
 });
+test('a free invariant cannot refute an explicit live axiom, even at its exact endpoint',()=>{
+  const {before,after}=C.unpack(sample('Recorded-idempotence.weave-recording'))[0];
+  const free=R.decide(before,after);
+  assert.equal(free.status,'disproved');
+  const audit=V.against(free.proof,after);
+  assert.ok(audit.valid&&audit.atEnd&&audit.freeOnly&&!audit.current);
+  assert.equal(R.inTheory(before,after).status,'equal');
+  const plain=structuredClone(after);delete plain.theory;
+  assert.equal(V.against(free.proof,plain).current,true);
+  const room=new Room({initial:J.start(after)});
+  const response=room.handle({op:'check_proof',revision:0,proof:free.proof},'ai');
+  assert.equal(response.appliesToDrawing,false);
+  assert.match(response.audit.bindingReason,/free theory/);
+});
 test('a scalar model checks every current equation and every assigned symbol',()=>{
   const {before,after}=C.unpack(sample('Recorded-idempotence.weave-recording'))[0];
   const revised=structuredClone(after);revised.theory=sample('Changed-idempotence.weave').theory;

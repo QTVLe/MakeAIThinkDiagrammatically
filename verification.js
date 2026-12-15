@@ -322,7 +322,14 @@ var Verification=((K)=>{
       const signatureMatches=compatible({structure:pe.structure,objects:[...pe.levels].map(([id,v])=>v.power?{id,...v}:id),generators:[...pe.gens.values()]},sig);
       const atStart=signatureMatches&&K.identical(env,term,proof.start);
       const atEnd=signatureMatches&&K.identical(env,term,proof.end);
-      return {...result,signatureMatches,changed,atStart,atEnd,current:atEnd&&!changed.length};
+      // Free separation need not descend to a quotient. In particular, even
+      // when the end term matches, user equations may assert this very pair.
+      // Only a presentation model that satisfies every live rule can refute
+      // equality in that presentation. Free equalities remain sound there.
+      const freeOnly=proof.format===K.separation&&!!d.theory?.rules.length;
+      return {...result,signatureMatches,changed,atStart,atEnd,
+        ...(freeOnly?{freeOnly:true,bindingReason:'This witness checks only the free theory. Check with current equations for the live presentation.'}:{}),
+        current:atEnd&&!changed.length&&!freeOnly};
     }catch(e){return {...result,current:false,reason:e.message};}
   }
   // Bind a fresh certificate to an exact event. Undo proves the inverse

@@ -21,7 +21,7 @@ The fifth command intentionally exits 2. A successful standalone check returns 0
 - **status** is `equal`, `disproved` or `unknown`. Failed search gives no negative result.
 - **scope** is `free` for the structural laws of the declared category, `conditional` for an equality using named assumptions, or `presentation` for a finite model satisfying the entire listed presentation.
 - With `--against`, **atStart** and **atEnd** compare the live term with the endpoints up to the implemented interchange procedure. **current** also requires compatible signatures, category options and relevant equations. The end test uses the second term. A valid imported statement can be historical.
-- An inequality in the free theory can disappear in a quotient. Check scope before using a negative result.
+- An inequality in the free theory can disappear in a quotient. Against a board with user equations, a free separation always reports `freeOnly: true` and `current: false`. A matching endpoint alone is insufficient. Use **Check with current equations** to seek a witness for the presentation.
 
 For an interactive version, open `certificates/square.json`, press **R** and open `certificates/map.json`. Compare again with **R** and choose **Check with current equations**. Repeat with `certificates/map-revised.json`. Both right-hand drawings show p. The first theory assumes p² = p. The second assumes p³ = p under the same rule ID. Mapping p to 2 in the field of three elements satisfies the second equation and sends p² to 1. Open `certificates/assumed.json` on the revised drawing to see why the old certificate no longer applies.
 

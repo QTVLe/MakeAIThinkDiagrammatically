@@ -66,7 +66,7 @@ An undo record references the original step's witness. The importer checks that 
 
 ### Recorded assumption · weave-assumption/1
 
-For user-axiom steps, `axiom.basis` preserves `format` set to `weave-assumption/1`, `ruleFormat`, `ruleId`, `left`, `right` and `generators`. The two sides preserve exact ordered types, step indices and crossing signs. The generators include IDs, signatures and any structural constructors. Extended categories also pin an `environment` containing their typed signature and structure choices. Names and colors are display information.
+For user-axiom steps, `axiom.basis` preserves `format` set to `weave-assumption/1`, `ruleFormat`, `ruleId`, `left`, `right` and `generators`. The two sides preserve exact ordered types, step indices and crossing signs. The generators include IDs, signatures and any structural constructors. Extended categories also pin an `environment` containing their typed signature and structure choices. Import rechecks the whole recorded environment. Live equation status compares its structure choices, ordered equation, referenced maps and types, their derived-map dependencies and primal objects. Adding an unrelated symbol does not change an equation. Names and colors are display information.
 
 The importer reconstructs the rule application from the recorded snapshot and compares the entire result and the exact typed basis. Undo uses the original application's source, which is the undo step's **after** drawing. Older logs have both snapshots and can recover a missing basis. An inconsistent, unsupported or forged basis downgrades the move to exploratory. The word **verified** is reserved for the free checker.
 
