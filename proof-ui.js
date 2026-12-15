@@ -112,6 +112,7 @@ var ProofUI=(()=>{
     const relates=result.changed?.length?'Historical assumption · '+result.changed.join(', ')+' differs from the live theory.':
       result.signatureMatches===false?'This certificate uses a different signature.':
       !clear?'The live drawing has unresolved issues.':
+      result.freeOnly?result.bindingReason:
       result.current?'The conclusion matches the live term.':result.atStart?'The live term is the starting side.':'This statement concerns another term.';
     const pictures=context.before&&context.after?
       '<div class="proofFigures">'+theoryThumb(context.before)+'<b>'+(different?'≠':'=')+'</b>'+theoryThumb(context.after)+'</div>':'';

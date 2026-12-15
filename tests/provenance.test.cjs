@@ -86,6 +86,31 @@ test('Legacy snapshots recover exact pins across edit, undo and redo. A mismatch
   const inconsistent=clone(normal);inconsistent.initial.theory.rules[0]=change.rule;
   assert.equal(Recording.unpack(inconsistent)[0].kind,'exploratory');
 });
+test('only the axiom dependencies matter for live status while imported snapshots still check in full',()=>{
+  const {s}=sample(),entry=s.events[0],K=require('../kernel');
+  const dag={...K.defaults,dagger:true};
+  let source=R.apply(entry.before,{type:'set_structures',structure:dag});
+  const m=R.matches(source,entry.axiom.ruleId,'forward')[0];
+  const result=R.apply(source,{type:'apply_rule',ruleId:m.ruleId,direction:m.direction,match:m.key});
+  const event={...entry,before:source,after:result.document,axiom:result.axiom,proof:result.proof};
+  const more=R.apply(result.document,{type:'define_map',kind:'adjoint',generator:'P'});
+  assert.equal(T.assumption(event,more).status,'current');
+  assert.equal(require('../verification').against(event.proof,more).current,true);
+  const legacy=Recording.pack([event]),altered=clone(legacy);
+  altered.steps[0].axiom.basis.environment.generators.pop();
+  assert.equal(Recording.unpack(altered)[0].kind,'exploratory');
+  assert.equal(Recording.unpack(legacy)[0].kind,'user axiom');
+  const oldRule=clone(more.theory.rules[0]),adj=more.math.generators.find(g=>g.op?.kind==='adjoint');
+  for(const side of [oldRule.left,oldRule.right])for(const step of side.steps)step.generator=adj.id;
+  const base=clone(more);
+  base.theory.rules=[oldRule];
+  const derived={kind:'user axiom',action:'edit',before:M.validate(base),axiom:{ruleId:oldRule.id,basis:T.basis(base,oldRule)}};
+  const changed=R.apply(base,{type:'generator',id:'othermap',label:'h',inputs:['X'],outputs:['X']});
+  changed.math.generators.find(g=>g.id===adj.id).op.of='othermap';
+  assert.equal(T.assumption(derived,M.validate(changed)).status,'changed');
+  const stronger=R.apply(base,{type:'set_structures',structure:{...dag,pivotal:true}});
+  assert.equal(T.assumption(derived,stronger).status,'changed');
+});
 test('Names, colors, independent definitions and object-key order do not change an assumption. Ordered signatures and braid signs do',()=>{
   const {s}=sample(),e=s.events[0],d=clone(s.doc);
   d.theory.name='New title';d.theory.rules[0].name='New caption';

@@ -2,7 +2,7 @@
 
 Weave is a local mathematical canvas. Draw a process, reshape a strand, try a move, then inspect the exact claim and its assumptions. The editor and its JavaScript checker work offline. AI collaboration is optional.
 
-**[Download this development branch](https://github.com/QTVLe/MakeAIThinkDiagrammatically/archive/refs/heads/weave-v3.zip)** · [Single-file editor](Weave-Lab.html) · [Theory and rules](THEORY.md) · [Local collaboration](MCP.md) · [Checker guide](KERNEL.md) · [Verification kernel](kernel.js)
+**[Download the current editor and source](https://github.com/QTVLe/MakeAIThinkDiagrammatically/archive/refs/heads/main.zip)** · [Single-file editor](Weave-Lab.html) · [Theory and rules](THEORY.md) · [Local collaboration](MCP.md) · [Checker guide](KERNEL.md) · [Verification kernel](kernel.js)
 
 ## Try the editor
 
