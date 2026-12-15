@@ -137,6 +137,39 @@ var Geometry = ((M) => {
     const i=Math.floor(t*N),scale=mix(weights[i],weights[i+1],t*N-i);
     return offsets(ps.map((p,i)=>({x:p.x+dx*weights[i]/scale,y:p.y+dy*weights[i]/scale})));
   }
+  // Amount of upward retracing, measured against the highest point
+  // already reached in the direction of the wire. A flat tangent is zero.
+  function retrace(ps){
+    let high=-Infinity,back=0,first=null;
+    for(let i=0;i<ps.length;i++){
+      const p=ps[i];
+      if(p.y<=high&&!first)first=p;
+      back=Math.max(back,high-p.y);high=Math.max(high,p.y);
+    }
+    return {back,first};
+  }
+  // Project sampled heights onto increasing heights, keeping x samples
+  // and both ports fixed. Pool adjacent violations with a small positive
+  // slope so a barely flat patch cannot become another backwards segment.
+  function ease(ps){
+    const a=ps[0].y,b=ps.at(-1).y,h=b-a,n=ps.length-1;
+    ensure(h>0,'The receiving end is level with or above the sending end. Move one end or add a typed turn.');
+    const step=Math.min(.75,h/n*.21),blocks=[];
+    for(let i=1;i<n;i++){
+      let sum=ps[i].y-step*i,count=1;
+      while(blocks.length&&blocks.at(-1).avg>=sum/count){
+        const prev=blocks.pop();sum+=prev.sum;count+=prev.count;
+      }
+      blocks.push({sum,count,avg:sum/count});
+    }
+    let i=1;
+    const out=[ps[0]];
+    for(const {count,avg} of blocks){
+      const mean=clamp(avg,a,b-step*n);
+      for(let j=0;j<count;j++,i++)out.push({x:ps[i].x,y:mean+i*step});
+    }
+    out.push(ps[n]);return offsets(out);
+  }
   function rect(b,pad=0) {
     return {left:b.x-b.width/2-pad,top:b.y-b.height/2-pad,right:b.x+b.width/2+pad,bottom:b.y+b.height/2+pad};
   }
@@ -298,6 +331,6 @@ var Geometry = ((M) => {
     });
     return commands;
   }
-  return {port,points,knots,strand,offsets,path,simple,nearest,pull,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,order};
+  return {port,points,knots,strand,offsets,path,simple,nearest,pull,retrace,ease,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,order};
 })(typeof module==='object'?require('./model.js'):Model);
 if(typeof module==='object')module.exports=Geometry;

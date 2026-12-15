@@ -67,7 +67,7 @@ var StrandUI=(()=>{
       return false;
     }
     const before=s.revision,ok=edit(plan.commands,plan.keys,ms);
-    if(ok&&plan.turn){if(live?.pending)live.pending.load=true;else fit();}
+    if(ok&&plan.turn){if(live?.pending)live.pending.frame=true;else frameChange(s.events.at(-1));}
     if(ok&&live?.pending)live.pending.notice=plan.title;
     else if(ok&&s.revision>before)undoNotice(plan.title,s.revision);
     return ok;
@@ -197,30 +197,63 @@ var StrandUI=(()=>{
     }catch(e){$('#error').textContent=e.message;}
   }
   function turn(d,g,q){
-    const src=g.kind==='move'&&Strands.movingEnd(d,g.key);
+    let src=g.kind==='move'&&Strands.movingEnd(d,g.key);
     const w=src?.w||(g.kind==='bend'?M.wire(d,g.key):null);
-    if(!w)return null;
+    if(!w||M.portType(d,'from',w.from)!==M.portType(d,'to',w.to))return null;
     const a=G.port(d,'from',w.from),b=G.port(d,'to',w.to);
-    let mode='snake',x=(a.x+b.x)/2;
-    if(src){
-      const cap=src.side==='to';
-      if(cap?q.y>a.y+8:q.y<b.y-8)return null;
-      mode=cap?'cap':'cup';x=cap?a.x:b.x;
-    }else{
-      const dy=q.y-g.p.y;
-      if(Math.abs(dy)<Math.max(50,(b.y-a.y)*.36)||Math.abs(q.x-g.p.x)<28)return null;
-      const ps=G.points(d,w),bends=G.pull(ps,g.t,q.x-g.p.x,dy);
-      const next=G.knots(a,b,bends);
-      if(!next.some((p,i)=>i&&p.y<next[i-1].y))return null;
-      x=g.p.x;
+    let mode='snake',x=g.p.x,soft=null,trial,preferred;
+    if(!src){
+      const dx=q.x-g.p.x,dy=q.y-g.p.y;
+      const ps=G.knots(a,b,G.pull(g.ps,g.t,dx,dy)),{first,back}=G.retrace(ps);
+      if(!first)return null;
+      if(b.y>a.y){
+        const commands=[{type:'reshape',id:w.id,bends:G.ease(ps)}];
+        soft={commands,after:M.apply(d,commands),keys:[w.id],title:'Kept the strand flowing between its ports'};
+      }
+      // Allow a slight tremor or a nearly horizontal hand pull without
+      // introducing a categorical operation at the first flat sample.
+      if(back*view.z<8)return soft;
+      const near=dy>0?'from':'to',opposite=near==='from'?'to':'from';
+      const n=M.node(d,w[opposite][0]);
+      const leg=n?.kind==='box'&&M.signature(d,n).bend;
+      const freeEnd=Strands.movingEnd(d,w[near][0]);
+      if(freeEnd&&(leg||(dy>0?g.t<.18:g.t>.82))&&Math.abs(dx)*view.z>12)src=freeEnd;
+      else if(!freeEnd&&M.boundary(n))preferred=w[near][1]===0?'left':'right';
     }
-    if(Math.abs(q.x-x)<26)return null;
-    const cmd={type:'bend_wire',mode,side:q.x>x?'right':'left',wire:w.id,span:Math.abs(q.x-x)};
-    try{
-      const plan=Duals.plan(d,cmd);
-      if(G.inspect(plan.after).issues.length||!Verification.inspect(plan.after).valid)return null;
-      return {...plan,pos:q,commands:[cmd],turn:true};
-    }catch{return null;}
+    if(src){
+      const cap=src.side==='to',root=cap?a:b;
+      const actual={x:(cap?b:a).x+q.x-g.p.x,y:(cap?b:a).y+q.y-g.p.y};
+      const pos=g.kind==='move'?actual:q,delta=(cap?1:-1)*(pos.y-root.y);
+      const old=M.node(d,src.peer[0]);
+      const attached=old?.kind==='box'&&M.signature(d,old).bend;
+      if(attached)preferred=src.peer[1]?'right':'left';
+      if(delta>0&&g.kind==='move'){
+        const commands=[{type:'move',id:src.end,...actual}];
+        trial=M.apply(d,commands);
+        const ps=G.points(trial,w),{first,back}=G.retrace(ps);
+        if(!first)return null;
+        const reset={type:'reshape',id:w.id,bends:G.ease(ps)};
+        soft={commands:[...commands,reset],after:M.apply(trial,reset),keys:[src.end],title:'Kept the end flowing'};
+        if(back*view.z<8)return soft;
+      }
+      mode=cap?'cap':'cup';x=root.x;
+    }
+    const dx=q.x-x,span=Math.abs(dx),moved=Math.abs(q.x-g.p.x);
+    const side=(span*view.z<13&&preferred)||((moved*view.z>4?dx:g.turnDx??dx)<0?'left':'right');
+    if(span*view.z>=13)g.turnDx=dx;
+    const options=[side];
+    if(preferred&&preferred!==side&&span<46)options.push(preferred);
+    if(span*view.z<13&&!preferred)options.push(side==='left'?'right':'left');
+    for(const name of options){
+      const cmd={type:'bend_wire',mode,side:name,wire:w.id,span:Math.max(46,span),...(src?{tipY:q.y}:{})};
+      try{
+        const plan=Duals.plan(d,cmd);
+        if(Rules.sound(plan.after).status!=='derived')continue;
+        return {...plan,pos:q,commands:[cmd],turn:true};
+      }catch{/* Only show a typed, drawable turn. */}
+    }
+    if(soft&&!G.inspect(soft.after).issues.length)return soft;
+    return {blocked:true,pos:q,title:'This turn needs more room',detail:'Pull the end farther sideways, or hold Alt to keep a sketch.'};
   }
   function bind(){
     theme();
