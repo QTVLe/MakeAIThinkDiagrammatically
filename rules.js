@@ -329,7 +329,9 @@ var Rules=((M,G)=>{
     }
     if(list.some(c=>c.type==='draw_bends')){
       ensure(list.length===1,'Draw one continuous stroke at a time.');
-      const {after}=duals.drawBends(d,list[0]),result=sound(after);
+      const {after}=duals.drawBends(d,list[0]);
+      if(list[0].sketch===true)return after;
+      const result=sound(after);
       ensure(result.status==='derived',result.reason+' The stroke was not added.');
       return after;
     }

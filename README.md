@@ -20,6 +20,8 @@ Weave is a local mathematical canvas. Draw a process, reshape a strand, try a mo
 
 ### Tablet and pen
 
+You can pause a full turn with the pen inside the loop. Weave keeps the drawing and marks it **Exploratory**. Continue from the inner dot through the strand to add a crossing. With automatic crossings off, choose over or under at the intersection. Checked moves become available once the diagram passes the checks. Undo takes you back to the unfinished loop.
+
 The [tablet package](PORTABLE.md#tablet-edition) is an installable static editor. It caches the checker for offline use. It requires an initial trusted HTTPS address or a device-local static server. The [installation steps](packaging/tablet-install.txt) explain how to check offline readiness and move work between devices with JSON. The Windows command server stays on its own computer.
 
 ## Mathematics

@@ -473,15 +473,19 @@ var Duals=((M,G)=>{
         while(lo>0&&Math.abs(ps[lo-1].y-ps[at].y)<flat)lo--;
         while(hi+1<ps.length&&Math.abs(ps[hi+1].y-ps[at].y)<flat)hi++;
         const mid=Math.round((lo+hi)/2);
-        turns.push({at:mid,cap:dir>0});
+        // Compare the two shoulders of this turn. In a spiral the pen
+        // sweeps back the other way at the next extremum.
+        while(lo>0&&Math.abs(ps[lo].y-ps[at].y)<tolerance)lo--;
+        while(hi<j&&Math.abs(ps[hi].y-ps[at].y)<tolerance)hi++;
+        const direction=Math.sign(ps[hi].x-ps[lo].x)||Math.sign(ps.at(-1).x-ps[0].x);
+        turns.push({at:mid,cap:dir>0,direction});
         at=j;dir=-dir;
       }
     }
     return turns;
   }
-  // A single open stroke can contain many cups and caps. This path
-  // handles successive turns sweeping to one side. Rotations across a
-  // mate need an explicit sign and go through crossedTurn instead.
+  // Each local reversal has its own ordering and its own dual level.
+  // The pen can retain an unfinished rotation as an exploratory drawing.
   function drawBends(d,c){
     const ps=c.stroke,tol=c.tolerance??12;
     ensure(Array.isArray(ps)&&ps.length>=3&&ps.length<=1800&&ps.every(finitePoint),'Draw a finite open curve.');
@@ -494,9 +498,6 @@ var Duals=((M,G)=>{
     const start=anchor?(anchor.kind==='output'?1:-1):0;
     const turns=peaks(ps,tol,start);
     ensure(turns.length&&turns.length<=24,'Draw between one and 24 clear turns per stroke.');
-    const direction=Math.sign(ps.at(-1).x-ps[0].x);
-    ensure(direction,'Finish the stroke on the other side of the bend.');
-    const i=direction>0?0:1;
     let head,lead=[],attached,first=turns[0].cap,object=type;
     const fresh=supply(d),ids=[],commands=[],created=[];
     if(anchor){
@@ -524,6 +525,9 @@ var Duals=((M,G)=>{
     }
     for(const turn of turns){
       const p=ps[turn.at],id=fresh('turn');
+      const {direction}=turn;
+      ensure(direction,'Finish the stroke on the other side of the bend.');
+      const i=direction>0?0:1;
       const right=turn.cap?direction>0:direction<0;
       const piece=structure(defs,object,right?'right':'left',fresh);
       defs=M.apply(defs,piece.commands);object=piece.other;
@@ -551,9 +555,11 @@ var Duals=((M,G)=>{
       const order={type:'order_sources',order:row};
       commands.push(order);after=M.apply(after,order);
     }
-    const report=G.inspect(after);
-    ensure(!report.hits.length,'For a crossing, draw to the first bend, lift the pen, then continue from the dot across the other leg.');
-    ensure(!report.issues.length,'Draw the turns a little farther apart and away from other strands. The drawing is unchanged.');
+    if(c.sketch!==true){
+      const report=G.inspect(after);
+      ensure(!report.hits.length,'For a crossing, draw to the first bend, lift the pen, then continue from the dot across the other leg.');
+      ensure(!report.issues.length,'Draw the turns a little farther apart and away from other strands. The drawing is unchanged.');
+    }
     return {after,commands,keys:ids,other:object,turn:true,title:(turns.length===1?
       (turns[0].cap?'Evaluation':'Coevaluation'):turns.length+' turns')+' · '+label(after,object)};
   }
