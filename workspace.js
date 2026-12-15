@@ -1203,8 +1203,37 @@ function bindTouchViewport(){
   },true);
   window.addEventListener('blur',()=>{touches.clear();pinch=null;});
 }
+// Some mobile browsers omit the compatibility click on a toolbar tap
+// immediately after dragging the board. Own the complete single-touch
+// gesture for these fixed buttons. Keyboard, mouse and pen use native clicks.
+function bindHistoryTaps(){
+  let held=null;
+  const clear=()=>{held=null;};
+  const within=p=>held&&p.identifier===held.id&&Math.hypot(p.clientX-held.x,p.clientY-held.y)<12;
+  document.addEventListener('touchstart',e=>{if(e.touches.length>1)clear();},{capture:true,passive:true});
+  for(const button of $$('#tools [data-act=undo],#tools [data-act=redo]')){
+    button.addEventListener('touchstart',e=>{
+      if(!e.cancelable)return;
+      e.preventDefault();
+      clear();
+      if(e.touches.length!==1||button.disabled||gesture||dialog.open)return;
+      const p=e.touches[0];
+      held={button,id:p.identifier,x:p.clientX,y:p.clientY,revision:s.revision,time:e.timeStamp};
+    },{passive:false});
+    button.addEventListener('touchmove',e=>{if(!within(e.changedTouches[0]))clear();},{passive:true});
+    button.addEventListener('touchcancel',clear,{passive:true});
+    button.addEventListener('touchend',e=>{
+      const p=e.changedTouches[0],tap=held;
+      const ok=within(p)&&tap.button===button&&!e.touches.length&&e.timeStamp-tap.time<650;
+      clear();
+      if(!ok||gesture||button.disabled||dialog.open||tap.revision!==s.revision)return;
+      if(button.contains(document.elementFromPoint(p.clientX,p.clientY)))button.click();
+    },{passive:true});
+  }
+  window.addEventListener('blur',clear);
+}
 function setup(){
-  StrandUI.bind();StructureUI.bind();Pen.bind();bindTouchViewport();AdviceUI.bind();wireTheory();wirePlayback();wireStudio();wireLessons();wireTimeline();wireComparison();Sketchbook.bind();
+  StrandUI.bind();StructureUI.bind();Pen.bind();bindTouchViewport();bindHistoryTaps();AdviceUI.bind();wireTheory();wirePlayback();wireStudio();wireLessons();wireTimeline();wireComparison();Sketchbook.bind();
   $$('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
   if(narrow())togglePalette(false);
   for(const width of [750,900])matchMedia('(max-width:'+width+'px)').addEventListener('change',()=>{
