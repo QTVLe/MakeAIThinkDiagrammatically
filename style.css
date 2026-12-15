@@ -101,9 +101,7 @@ aside{width:250px;flex:none;display:flex;flex-direction:column;padding:0 18px;ba
 #status .sig{color:#657189}
 #context{bottom:82px;left:50%;transform:translateX(-50%);font-size:13px;max-width:calc(100% - 20px);overflow-x:auto;white-space:nowrap}
 #context .tag{font-size:13px;padding:0 9px;color:#58677b}
-#empty,#message{position:absolute;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
-#empty{width:min(330px,80%);top:43%}
-#empty p{margin-top:9px;font-size:14px}
+#message{position:absolute;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
 #message{top:83px;background:#243553f5;border:1px solid #334663;color:#fff;font-size:13px;border-radius:10px;padding:10px 16px;box-shadow:var(--shadow);max-width:90%;width:max-content;animation:enter .15s}
 @keyframes enter{from{opacity:0}to{opacity:1}}
 dialog{padding:23px 24px;border:1px solid var(--line);border-radius:19px;max-width:min(455px,calc(100% - 24px));width:100%;max-height:calc(100% - 36px);color:var(--ink);box-shadow:0 16px 70px #10284928;overflow:auto}

@@ -108,7 +108,6 @@ function paint(d=doc(),quick=false) {
   if(!quick)report=G.inspect(d);
   $('#drawing').innerHTML=V.draw(d,selected,quick?{...report,hits:[]}:report,playing?[]:[...agent.ids,...(drawer==='theory'?theoremUI.focus:[]),...(lessonStage()?.focus||[])],view.z);
   if(!quick)updateStatus(d);else ProofUI.moving(d);
-  setVisible('#empty',d.math.nodes.length===0 && !placing&&tool!=='ink');
 }
 function updateStatus(d) {
   const ok=!report.issues.length,m=d.math,ts=list=>types(d,list.map(k=>M.node(d,k).object));
@@ -500,7 +499,6 @@ function setTool(name) {
   $('#paletteHint').textContent=tool==='erase'?'Tap a piece or sweep over several. Lift to erase. Undo restores the whole stroke.':tool==='ink'?'Draw a strand, join compatible ends with a U, or outline a box. Pinch to zoom.':
     'Drag a strand to a port or another end. Pull over to cross. Set automatic turns and crossings in Canvas preferences.';
   $('#tools [data-act=ink]').setAttribute('aria-pressed',String(tool==='ink'));
-  setVisible('#empty',doc().math.nodes.length===0&&tool!=='ink');
   for(const a of ['select','pan','ink','erase'])$(`[data-act=${a}]`).classList.toggle('active',a===tool);
   viewport();updateContext();
 }
@@ -855,7 +853,7 @@ const actions={
   editSelected:()=>symbolDialog(M.node(doc(),selected[0]).generator),braidTypes,
   boundary:b=>{dialog.close();arm({place:b.dataset.side,id:b.dataset.id});},
   color:b=>$('#color').value=b.dataset.color,
-  new:()=>{dialog.close();loadDocument(Theory.blankLike(doc()));},
+  new:()=>{dialog.close();loadDocument(Theory.blankLike(doc()));if(!narrow())togglePalette(true);},
   example:b=>{dialog.close();resetTheory();loadDocument(b.dataset.id==='block'?Examples.block():M.sample(b.dataset.id));},
   open:()=>{dialog.close();$('#file').click();},
   rename:()=>modal('Rename diagram',labelField(doc().title,'Title'),fd=>edit({type:'title',title:fd.get('name').trim()})),

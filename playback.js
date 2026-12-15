@@ -124,7 +124,6 @@ function playSequence(p) {
     const previous=preview;
     preview=e.before;
     frameChange(e);
-    setVisible('#empty',false);
     Motion.animate(e,$('#drawing'),completed=>{
       if(!completed||playing!==p||p.token!==token){if(playing===p)preview=previous;return;}
       p.index++;p.dwelling=true;preview=e.after;
