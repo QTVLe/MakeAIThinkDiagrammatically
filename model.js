@@ -75,6 +75,7 @@ var Model = (() => {
       const b=g.nodes[n.id];
       ensure(b && [b.x,b.y,b.width,b.height].every(validNum) && b.width>=0 && b.height>=0,'Bad node geometry');
       if(Object.hasOwn(b,'tip'))ensure(boundary(n)&&b.tip===true,'Only a boundary may be a short end.');
+      if(Object.hasOwn(b,'apex'))ensure(n.kind==='box'&&signature(d,n).bend&&b.apex===true,'Only a structural turn can join two legs at an extremum.');
       if (!boundary(n)) ensure(b.width>=32 && b.height>=24,'Box or crossing is too small');
     }
     for (const side of ['input','output']) {
@@ -211,6 +212,7 @@ var Model = (() => {
     d.math.nodes.push(n);
     const b=d.geometry.nodes[n.id]={x,y,...dimensions(d,n)};
     if(size.tip===true&&boundary(n))b.tip=true;
+    if(size.apex===true)b.apex=true;
     if(size.width!=null)b.width=size.width;
     if(size.height!=null)b.height=size.height;
     if(boundary(n)){
@@ -255,6 +257,7 @@ var Model = (() => {
         const above=a.side==='to',p=G.port(d,a.side,a.p);
         const name=n.id.slice(0,32)+'_'+a.side+'_'+a.p[1],end=fresh('tip_'+name);
         tips.add(end);
+        if(d.geometry.nodes[n.id].apex)p.x+=a.p[1]?28:-28;
         const len=n.kind==='braid'?43:40;
         cs.push({type:'add',id:end,kind:above?'input':'output',object:a.type,tip:true,x:p.x,y:p.y+(above?-len:len)},
           {type:'connect',id:fresh('tail_'+name),from:above?[end,0]:a.p,to:above?a.p:[end,0]});
@@ -362,6 +365,8 @@ var Model = (() => {
         ensure(n?.kind==='box'&&signature(d,n).bend,'Choose a structural cup or cap.');
         const {x,y,width,height}=c;
         ensure([x,y,width,height].every(validNum)&&width>=56&&height>=24,'Keep a positive span and height for the turn.');
+        if(c.apex===true)g.nodes[n.id].apex=true;
+        else if(c.apex===false)delete g.nodes[n.id].apex;
         Object.assign(g.nodes[n.id],{x,y,width,height});break;
       }
       case 'reshape':

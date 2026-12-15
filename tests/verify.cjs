@@ -15,7 +15,7 @@ function run(args,env={}){
 }
 run(['--test','tests/kernel.test.cjs','tests/structures.test.cjs','tests/dagger.test.cjs','tests/model.test.cjs','tests/theory.test.cjs','tests/block.test.cjs','tests/state.test.cjs','tests/assembly.test.cjs','tests/advice.test.cjs','tests/inbox.test.cjs','tests/provenance.test.cjs']);
 run(['tests/certificates.cjs']);
-for(const name of ['playtest','playground','boundary','strands','structures','dagger','pen','eraser','join','turns','rotate','flex','crossing-repair','layout','studio','lessons','theory','library','reference','block','state','anchor','equations','axiom-motion','collaboration','canvas','models','inferences','contrast','vision','axioms','review','proofs','replay','timeline','presentation','examples','sketchbook','workshop','advice','inbox','provenance'])run([`tests/${name}.cjs`]);
+for(const name of ['playtest','playground','boundary','strands','structures','dagger','pen','eraser','join','enclose','turns','rotate','flex','crossing-repair','layout','studio','lessons','theory','library','reference','block','state','anchor','equations','axiom-motion','collaboration','canvas','models','inferences','contrast','vision','axioms','review','proofs','replay','timeline','presentation','examples','sketchbook','workshop','advice','inbox','provenance'])run([`tests/${name}.cjs`]);
 if(process.platform==='win32'){
   run(['tests/launch.cjs',...(process.argv.includes('--bundled')?['--bundled']:[])]);
   const edge=path.join(process.env['ProgramFiles(x86)']||process.env.ProgramFiles,'Microsoft','Edge','Application','msedge.exe');

@@ -64,6 +64,10 @@ var View=((M,G)=>{
         body=`<circle r="13" stroke="${accent}" stroke-width="2" class="boundaryBack" fill="transparent"/><rect x="-22" y="${s<0?-43:1}" width="44" height="42" fill="transparent"/>
           ${b.tip&&!isSelected?'':`<text class="math" x="0" y="${s<0?-16:35}" fill="${c}" text-anchor="middle" font-size="24">${escape(M.label(d,n.object))}</text>`}
           <circle r="4.5" fill="${c}"/>`;
+      } else if(b.apex){
+        const t=escape(M.label(d,n.generator));
+        body='<title>'+t+' · drag to shape the turn</title>'+
+          '<circle r="12" fill="'+(isSelected||marked.has(k)?accent:'transparent')+'" opacity=".28"/>';
       } else if(Duals.curve(d,n)){
         const map=M.signature(d,n),cup=Duals.curve(d,n)==='cup',side=cup?1:-1;
         const span=(w-40)/2,edge=side*h/2,top=-side*h*.67;
@@ -91,6 +95,7 @@ var View=((M,G)=>{
         ${!M.boundary(n)&&!Duals.curve(d,n)&&marked.has(k)?`<rect x="${-w/2-12}" y="${-h/2-12}" width="${w+24}" height="${h+24}" fill="#efeaff" fill-opacity=".48" stroke="#9061dd" stroke-width="2" rx="18"/>`:''}${body}</g>`);
       for(const a of M.ports(d,n)){
         const p=G.port(d,a.side,a.p),key=M.portKey(a.side,a.p),free=open.has(key),c=M.color(d,a.type);
+        if(b.apex&&!free)continue;
         const hide=!free && (M.boundary(n)||n.kind==='braid'||Duals.curve(d,n)) && !isSelected;
         ports.push(`<g class="port ${n.kind==='box'&&M.signature(d,n).bend&&!free?'curveJoint':''} ${free?'free':''} ${M.tip(d,a.side,a.p)?'magnetic':''} ${hide?'quiet':''}" data-port="${key}" data-owner="${k}" transform="translate(${p.x},${p.y})">
           <title>${escape(M.label(d,a.type))} · ${free?'Tap or drag to connect':M.boundary(n)?'Drag to move':'Drag to reconnect'}</title>

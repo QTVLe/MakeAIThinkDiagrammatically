@@ -9,7 +9,7 @@ var Geometry = ((M) => {
   const base=(a,b,t)=>({x:mix(a.x,b.x,smooth(t)),y:mix(a.y,b.y,t)});
   function port(d,side,[k,i]) {
     const n=node(d,k),b=d.geometry.nodes[k],out=side==='from';
-    if(boundary(n))return {x:b.x,y:b.y};
+    if(boundary(n)||b.apex)return {x:b.x,y:b.y};
     const count=signature(d,n)[out?'outputs':'inputs'].length;
     const pitch=n.kind==='braid'?b.width:(count<=1?0:(b.width-40)/(count-1));
     return {x:b.x+(i-(count-1)/2)*pitch,y:b.y+(out?1:-1)*b.height/2};
@@ -54,13 +54,47 @@ var Geometry = ((M) => {
   function points(d,w){
     const a=port(d,'from',w.from),b=port(d,'to',w.to),bends=d.geometry.wires[w.id].bends;
     const first=seam(d,'from',w.from),last=seam(d,'to',w.to);
-    if(!bends.length)return arc(a,b,first,last);
+    // A free cup or cap is the common horizontal tangent of its two
+    // material leads. The zero-size seam is still an ordered, typed node.
+    const start=d.geometry.nodes[w.from[0]].apex,end=d.geometry.nodes[w.to[0]].apex;
+    if(!bends.length&&!start&&!end)return arc(a,b,first,last);
     const ps=knots(a,b,bends);
+    if(!bends.length){
+      const x=Math.max(16,Math.abs(b.x-a.x)*.54),y=(b.y-a.y)/3;
+      const u=start?{x:a.x+(w.from[1]?x:-x),y:a.y}:{x:a.x+y*first,y:a.y+y};
+      const v=end?{x:b.x+(w.to[1]?x:-x),y:b.y}:{x:b.x-y*last,y:b.y-y};
+      for(let i=1;i<N;i++)ps[i]=cubic(a,u,v,b,i/N);
+      Object.defineProperty(ps,'cubic',{value:[u,v]});
+    }
+    Object.defineProperty(ps,'flat',{value:[start,end]});
     Object.defineProperty(ps,'seams',{value:[first,last]});return ps;
   }
   function strand(d,n,i){
     const a=[n.id,i],b=[n.id,1-i];
     return arc(port(d,'to',a),port(d,'from',b),seam(d,'to',a),seam(d,'from',b));
+  }
+  function cubic(a,u,v,b,t){
+    const s=1-t,f=k=>s*s*s*a[k]+3*t*s*s*u[k]+3*t*t*s*v[k]+t*t*t*b[k];
+    return {x:f('x'),y:f('y')};
+  }
+  // Resample by length, including both original endpoints, so splitting
+  // a long freehand strand never ties one half to a rigid template.
+  function resample(points){
+    const ds=[0];
+    for(let i=1;i<points.length;i++)ds.push(ds.at(-1)+dist(points[i-1],points[i]));
+    ensure(ds.at(-1)>0,'Give the two ends some separation.');
+    let k=1;
+    return Array.from({length:N+1},(_,i)=>{
+      if(!i||i===N)return points[i?points.length-1:0];
+      const t=i/N*ds.at(-1);
+      while(k<points.length-1&&ds[k]<t)k++;
+      const f=(t-ds[k-1])/(ds[k]-ds[k-1]||1),a=points[k-1],b=points[k];
+      return {x:mix(a.x,b.x,f),y:mix(a.y,b.y,f)};
+    });
+  }
+  function fitted(points){
+    const ps=resample(points);
+    return retrace(ps).first?ease(ps,.002):offsets(ps);
   }
   function offsets(ps) {
     return ps.slice(1,-1).map((p,i)=>{
@@ -90,6 +124,7 @@ var Geometry = ((M) => {
     let result='M'+xy(ps[0]);
     function tangent(i,length,delta){
       const a=ps[i-1]||ps[i],p=ps[i],b=ps[i+1]||ps[i];
+      if((i===0||i===last)&&ps.flat?.[i?1:0])return {x:(b.x-a.x)*length/3,y:0};
       const vertical=i===0?b.y-p.y:i===last?p.y-a.y:ySlope(a,p,b);
       const y=vertical*delta>0?Math.sign(delta)*Math.min(Math.abs(vertical)*length/3,Math.abs(delta)*.5):0;
       return {x:i===0||i===last?y*(ps.seams?.[i?1:0]||0):(b.x-a.x)*length/6,y};
@@ -151,10 +186,10 @@ var Geometry = ((M) => {
   // Project sampled heights onto increasing heights, keeping x samples
   // and both ports fixed. Pool adjacent violations with a small positive
   // slope so a barely flat patch cannot become another backwards segment.
-  function ease(ps){
+  function ease(ps,maxStep=.75){
     const a=ps[0].y,b=ps.at(-1).y,h=b-a,n=ps.length-1;
     ensure(h>0,'The receiving end is level with or above the sending end. Move one end or add a typed turn.');
-    const step=Math.min(.75,h/n*.21),blocks=[];
+    const step=Math.min(maxStep,h/n*.21),blocks=[];
     for(let i=1;i<n;i++){
       let sum=ps[i].y-step*i,count=1;
       while(blocks.length&&blocks.at(-1).avg>=sum/count){
@@ -265,6 +300,12 @@ var Geometry = ((M) => {
         badWires.add(w.id);
       }
       if(crossPoints(ps,ps,true).length)issue('loop','A strand crosses itself',[w.id]);
+      for(const side of ['from','to']){
+        const [k,i]=w[side];
+        if(!g.nodes[k].apex)continue;
+        const p=ps[side==='from'?1:N-1];
+        if((p.x-g.nodes[k].x)*(i?1:-1)<=0)issue('turn','A turn needs one leg on each side',[w.id,k]);
+      }
     }
     for(const n of m.nodes){
       for(const p of M.ports(d,n))if(!used.has(M.portKey(p.side,p.p)))open.push(p);
@@ -277,7 +318,7 @@ var Geometry = ((M) => {
       if(list.some((k,i)=>i && g.nodes[k].x===g.nodes[list[i-1]].x))issue('alignment','Separate boundary points horizontally',list);
     }
     for(const s of strands)s.extent=extent(s.ps);
-    const inner=m.nodes.filter(n=>!boundary(n));
+    const inner=m.nodes.filter(n=>!boundary(n)&&!g.nodes[n.id].apex);
     const ymax=Math.max(...m.inputs.filter(k=>!g.nodes[k].tip).map(k=>g.nodes[k].y)),ymin=Math.min(...m.outputs.filter(k=>!g.nodes[k].tip).map(k=>g.nodes[k].y));
     if(ymax>=ymin || inner.some(n=>{const r=rect(g.nodes[n.id]);return r.top<=ymax || r.bottom>=ymin;}))
       issue('boundary','Keep inputs above and outputs below the calculation',[...m.inputs,...m.outputs]);
@@ -295,6 +336,10 @@ var Geometry = ((M) => {
       const a=strands[i];
       if(a.id===b.id||!overlap(a.extent,b.extent))continue;
       for(const h of crossPoints(a.ps,b.ps)) {
+        if(a.w&&b.w&&['from','to'].some(side=>{
+          const k=a.w[side][0],p=g.nodes[k];
+          return p.apex&&b.w[side][0]===k&&dist(h,p)<1e-6;
+        }))continue;
         if(a.w && b.i!=null) {
           const isPort=(h.t<1e-6 && a.w.from[0]===b.id && 1-a.w.from[1]===b.i) ||
                        (h.t>1-1e-6 && a.w.to[0]===b.id && a.w.to[1]===b.i);
@@ -339,6 +384,6 @@ var Geometry = ((M) => {
     });
     return commands;
   }
-  return {port,points,knots,strand,offsets,path,simple,nearest,pull,retrace,ease,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,order,orderChange};
+  return {port,points,knots,strand,cubic,resample,fitted,offsets,path,simple,nearest,pull,retrace,ease,sample,mix,dist,clamp,rect,inside,overlap,bounds,inspect,promote,order,orderChange};
 })(typeof module==='object'?require('./model.js'):Model);
 if(typeof module==='object')module.exports=Geometry;

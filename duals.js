@@ -231,6 +231,91 @@ var Duals=((M,G)=>{
     return {after,commands,keys,other,mode:c.mode,side:c.side,
       title:label(after,other)+(inside?' · pulled strand '+c.around:' · outside bend')};
   }
+  const pointTurn=(id,generator,p,pivot)=>({type:'add',id,kind:'box',generator,x:p.x,y:p.y,
+    apex:true,width:56,height:24,...(pivot?{pivot}:{})});
+  const finitePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.max(Math.abs(p.x),Math.abs(p.y))<=1e6;
+  // Find complete independent states between the two new legs. Only
+  // zero-input components can be enclosed without crossing a live input.
+  // A position in a gap is written explicitly into the graph, never
+  // inferred by the proof checker from where a point happens to be.
+  function insideCup(d,root,end,row){
+    if(!row)return [];
+    const lo=Math.min(root.x,end.x),hi=Math.max(root.x,end.x);
+    const middle=k=>d.geometry.nodes[k].x>lo&&d.geometry.nodes[k].x<hi;
+    const queue=d.math.outputs.filter(middle),inside=new Set(queue);
+    const adj=new Map(d.math.nodes.map(n=>[n.id,[]]));
+    for(const w of d.math.wires){
+      adj.get(w.from[0]).push(w.to[0]);adj.get(w.to[0]).push(w.from[0]);
+    }
+    for(let k=0;k<queue.length;k++)for(const id of adj.get(queue[k]))if(!inside.has(id)){
+      inside.add(id);queue.push(id);
+    }
+    if(d.math.inputs.some(k=>inside.has(k))||d.math.outputs.some(k=>inside.has(k)&&!middle(k)))return [];
+    return row.filter(k=>inside.has(k));
+  }
+  function nest(d,commands,states,arm){
+    for(const id of states){
+      commands.push({type:'position_state',id,wire:arm,side:'right'});
+      const last=signature(d,node(d,id)).outputs.length-1;
+      arm=connected(d,id,'from',last).id;
+    }
+  }
+  function extend(d,c,w,object,fresh){
+    const cap=c.mode==='cap',s=cap?1:-1,sign=c.side==='right'?1:-1,i=sign===1?0:1;
+    const end={x:c.tipX,y:c.tipY};
+    ensure(finitePoint(end),'Finish the turn at a point on the board.');
+    const k=cap?w.to[0]:w.from[0],n=node(d,k);
+    ensure(n.kind===(cap?'output':'input'),'Start at the loose end of the strand.');
+    let lead=G.points(d,w);
+    if(!cap)lead.reverse();
+    const root=lead[0],old=lead.at(-1);
+    const row=M.sourceRow(d),inside=cap?[]:insideCup(d,root,end,row);
+    const dir=cap?c.side:sign>0?'left':'right';
+    const {commands,cup,cap:effect,other}=structure(d,object,dir,fresh);
+    let tip,far;
+    if(c.stroke){
+      ensure(Array.isArray(c.stroke)&&c.stroke.length>=2&&c.stroke.length<=1800&&c.stroke.every(finitePoint),'Use a finite pen stroke.');
+      if(d.geometry.nodes[k].tip&&G.dist(c.stroke[0],root)<G.dist(c.stroke[0],old))lead=[root];
+      const ps=[...lead,...c.stroke.slice(1,-1),end];
+      let at=0;
+      for(let j=1;j<ps.length;j++)if((ps[j].y-ps[at].y)*s>0)at=j;
+      tip=ps[at];lead=ps.slice(0,at+1);far=ps.slice(at);
+      ensure(at>0&&at<ps.length-1,'Continue the stroke back along the other side of the turn.');
+    }else{
+      // Preserve the old lead and grow a shoulder from its existing tangent.
+      const gap=(end.x-old.x)*sign,span=Math.abs(end.x-root.x);
+      ensure(gap>6&&span>=14,'Finish the arch beyond the original end.');
+      const prev=lead.at(-3),slope=G.clamp(sign*(old.x-prev.x)/Math.max(.1,G.dist(old,prev)),0,1);
+      const dx=gap*(.48-.34*slope),rise=Math.min(110,dx*.62)*(1-.88*slope);
+      const height=Math.max(s*old.y+rise,s*end.y+18);
+      tip={x:old.x+sign*dx,y:s*height};
+      const delta=tip.y-old.y;
+      const a={x:old.x+sign*dx*.36*slope,y:old.y+delta*.68},b={x:tip.x-sign*dx*.45,y:tip.y};
+      for(let j=1;j<=20;j++)lead.push(G.cubic(old,a,b,tip,j/20));
+      const turn=G.clamp(Math.abs(end.x-tip.x)/Math.max(1,Math.abs(end.y-tip.y)),.05,1);
+      const u={x:G.mix(tip.x,end.x,.67),y:tip.y},v={x:end.x,y:G.mix(tip.y,end.y,.07+.23*turn)};
+      far=Array.from({length:49},(_,j)=>G.cubic(tip,u,v,end,j/48));
+    }
+    ensure((tip.y-root.y)*s>1&&(tip.y-end.y)*s>1,'Finish the turn away from the top of the arch.');
+    const id=fresh('turn'),arm=fresh('link');
+    const leadPath=cap?lead:lead.reverse(),farPath=cap?far.reverse():far;
+    for(const run of [leadPath,farPath])ensure(G.retrace(run).back<8,'This stroke turns more than once. Make one turn at a time.');
+    commands.push({type:'remove',ids:[k]},pointTurn(id,cap?effect:cup,tip),
+      {type:'add',kind:cap?'input':'output',object:other,id:k,...end},
+      {type:'connect',id:w.id,from:cap?w.from:[id,i],to:cap?[id,i]:w.to,bends:G.fitted(leadPath)},
+      {type:'connect',id:arm,from:cap?[k,0]:[id,1-i],to:cap?[id,1-i]:[k,0],bends:G.fitted(farPath)});
+    if(row&&!cap){
+      nest(d,commands,inside,i===0?w.id:arm);
+      commands.push({type:'order_sources',order:row.filter(v=>!inside.includes(v)).map(v=>v===k?id:v)});
+    }else if(row&&M.sources(d).length){
+      const j=row.findIndex(v=>d.geometry.nodes[v].x>end.x);
+      row.splice(j<0?row.length:j,0,k);
+      commands.push({type:'order_sources',order:row});
+    }
+    const after=M.apply(d,commands);
+    return {commands,keys:[id],after,other,mode:c.mode,side:c.side,turn:true,
+      title:(cap?'Evaluation':'Coevaluation')+' · '+label(after,other)};
+  }
   function plan(d,c){
     const {side,mode}=c;
     ensure(['left','right'].includes(side)&&['cup','cap','snake'].includes(mode),'Choose a bend and side.');
@@ -244,6 +329,7 @@ var Duals=((M,G)=>{
         (c.span===undefined||Number.isFinite(c.span)&&c.span>0&&c.span<=1800),'Choose a rotation side and span.');
       return roll(d,c,w,object,fresh);
     }
+    if(mode!=='snake'&&c.tipX!==undefined)return extend(d,c,w,object,fresh);
     const dir=mode==='cup'?(side==='right'?'left':'right'):side;
     const {commands,other,cup,cap}=structure(d,object,dir,fresh);
     const a=G.port(d,'from',w.from),b=G.port(d,'to',w.to);
@@ -322,6 +408,45 @@ var Duals=((M,G)=>{
     if(moves.length){commands.push(...moves);after=M.apply(after,moves);}
     return {commands,keys,after,other,mode,side,title:(mode==='snake'?'Double bend':mode==='cap'?'Evaluation':'Coevaluation')+' · '+label(after,other)};
   }
+  // A free extremum and its two arms form one continuous curve. Spread
+  // motion by distance along the string while keeping the two remote ends
+  // fixed. Scale heights separately on compression to preserve monotonicity.
+  function freeTension(d,n,joins,near,dx,dy){
+    const id=n.id,p=d.geometry.nodes[id],cup=signature(d,n).bend==='cup';
+    const sign=cup?-1:1;
+    const progress=k=>{
+      const b=d.geometry.nodes[k],room=(p.y-b.y)*sign+(b.apex?0:b.height*.3775);
+      return Math.max(0,-dy*sign/Math.max(1,room));
+    };
+    const arms=joins.map(w=>{
+      const ps=G.points(d,w);
+      if(!cup)ps.reverse();
+      const lengths=[0];
+      for(let j=1;j<ps.length;j++)lengths.push(lengths.at(-1)+G.dist(ps[j-1],ps[j]));
+      return {w,ps,lengths};
+    });
+    function pull(t){
+      const reach=Math.max(125,Math.hypot(dx,dy)*t*1.8);
+      const x=p.x+dx*t,y=p.y+dy*t;
+      const commands=[{type:'shape_turn',id,x,y,width:p.width,height:p.height,apex:true}];
+      for(const {w,ps,lengths} of arms){
+        const span=Math.abs(ps.at(-1).y-p.y);
+        const radius=Math.min(reach,lengths.at(-1));
+        const points=ps.map((q,j)=>{
+          if(!j)return {x,y};
+          if(j===ps.length-1)return q;
+          const r=G.clamp(lengths[j]/radius,0,1),u=Math.abs(q.y-p.y);
+          const a=1-r*r*(3-2*r),scale=Math.max(Math.abs(dy*t)*2+1,reach);
+          const b=span<=scale?1-u/span:Math.max(0,1-u/scale)**2;
+          return {x:q.x+dx*t*a,y:q.y+dy*t*b};
+        });
+        if(!cup)points.reverse();
+        commands.push({type:'reshape',id:w.id,bends:G.offsets(points)});
+      }
+      return {commands,after:M.apply(d,commands)};
+    }
+    return {near,progress,pull};
+  }
   // A turn is a piece of string. Pulling a shoulder changes the span.
   // Pulling vertically into the next turn also flattens its neighbor.
   function tension(d,id,grab,dx,dy){
@@ -333,6 +458,7 @@ var Duals=((M,G)=>{
     const joins=[0,1].map(i=>connected(d,id,side,i)).filter(Boolean);
     const peers=joins.map(w=>node(d,w[away][0])).filter(v=>isTurn(d,v)&&isTurn(d,v)!==bend);
     const near=[...new Set(peers.map(v=>v.id))];
+    if(p.apex&&joins.length===2)return freeTension(d,n,joins,near,dx,dy);
     const depth=k=>sigma*(p.y-d.geometry.nodes[k].y)+curvature*(p.height+d.geometry.nodes[k].height);
     const progress=k=>Math.max(0,-dy*sigma/Math.max(30,depth(k)));
     const shape=(k,x,y,width,height)=>({type:'shape_turn',id:k,x,y,width,height});

@@ -25,7 +25,7 @@ const Portable=(()=>{
     const mapEntries=(items,table,keys)=>Object.fromEntries(items.map(({id})=>[id,fields(table[id],keys)]));
     const geometry={
       labels:mapEntries([...m.objects,...m.generators],g.labels,['label','color','curve']),
-      nodes:mapEntries(m.nodes,g.nodes,['x','y','width','height','tip']),
+      nodes:mapEntries(m.nodes,g.nodes,['x','y','width','height','tip','apex']),
       wires:mapEntries(m.wires,g.wires,['bends'])
     };
     // Theory.validate enforces an exact declarative schema at every level.

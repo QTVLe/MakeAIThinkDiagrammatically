@@ -153,7 +153,7 @@ var StrandUI=(()=>{
     }catch(e){g.dock={blocked:true,title:e.message,pos:q};}
     if(!g.dock&&settings.turns)g.dock=flex(d,g,q)||turn(d,g,q);
     if(!g.dock)return false;
-    paint(g.dock.confirm||g.dock.blocked?d:g.dock.after,true);
+    paint(g.dock.confirm||g.dock.blocked&&!g.dock.tracking?d:g.dock.after,true);
     $('#overlay').innerHTML=halo(g.dock.hint?{...g.dock,title:g.dock.hint}:g.dock);
     return true;
   }
@@ -366,6 +366,25 @@ var StrandUI=(()=>{
       const old=M.node(d,src.peer[0]);
       const attached=old?.kind==='box'&&M.signature(d,old).bend;
       if(attached)preferred=src.peer[1]?'right':'left';
+      // Pulling a loose end around existing ink is an extension of its
+      // whole lead. It may enclose another state, with no braid at all.
+      if(g.kind==='move'&&!attached){
+        const start=d.geometry.nodes[src.end];
+        const span=actual.x-start.x,distance=(actual.y-start.y)*(cap?-1:1);
+        if(distance*view.z>13&&Math.abs(span)*view.z>14&&
+           (d.geometry.wires[w.id].bends.length||d.math.nodes.some(n=>n.kind==='box'&&M.signature(d,n).bend))){
+          const c={type:'bend_wire',mode:cap?'cap':'cup',side:span<0?'left':'right',wire:w.id,tipX:actual.x,tipY:actual.y};
+          try{
+            const plan=Duals.plan(d,c);
+            if(Rules.sound(plan.after).status==='derived')return {...plan,pos:q,commands:[c]};
+            if(d.math.nodes.some(n=>n.kind==='box'&&M.signature(d,n).bend)){
+              const where=cap?'above':'below',edge=span>0?'right':'left';
+              return {...plan,tracking:true,blocked:true,pos:q,title:'Continue '+where+' and to the '+edge,
+                detail:'Take the new end past the outside strand to enclose it.'};
+            }
+          }catch{/* A turn adjacent to the port may fit instead. */}
+        }
+      }
       if(delta>0&&g.kind==='move'){
         const commands=[{type:'move',id:src.end,...actual}];
         trial=M.apply(d,commands);
@@ -433,6 +452,7 @@ const Eraser=(()=>{
         continue;
       }
       const arc=Duals.curve(d,n);
+      if(p.apex){items.push({id:n.id,box:G.rect({...p,width:4,height:4})});continue;}
       if(arc){
         const s=arc==='cup'?1:-1,half=(p.width-40)/2;
         path(n.id,Array.from({length:49},(_,i)=>{
