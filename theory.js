@@ -244,9 +244,18 @@ var Theory=((M,G)=>{
     const key=[ruleId,direction,entries.join(','),ids.join(',')].join('/');
     return {key,ruleId,direction,ids,wires:[...wires],entries,exits};
   }
+  function adjointRule(d,rule){
+    const K=typeof module==='object'?require('./kernel.js'):Kernel;
+    const V=typeof module==='object'?require('./verification.js'):Verification;
+    const env=K.signature(V.signature(d.math));
+    const left=K.adjoint(env,rule.left),right=K.adjoint(env,rule.right);
+    compile(d,left);compile(d,right);
+    return {...rule,left,right};
+  }
   function find(d,ruleId,direction,selection,api){
     ensure(directionOK(direction),'Choose a direction explicitly.');
-    const r=theory(d).rules.find(v=>v.id===ruleId);ensure(r,'Unknown equation.');
+    const original=theory(d).rules.find(v=>v.id===ruleId);ensure(original,'Unknown equation.');
+    const r=api.adjoint?adjointRule(d,original):original;
     const graph=api.sound(d);ensure(graph.status==='derived',graph.reason);
     const source=direction==='forward'?r.left:r.right;
     const idx=indexGraph(d),keys=new Set(selection||[]),results=[],seen=new Set();
@@ -269,7 +278,7 @@ var Theory=((M,G)=>{
           if(!same(cut.map(w=>w.id),m.entries))return;
         }
         ensure(results.length<256,'More than 256 occurrences fit. Select one region and choose Selection only.');
-        results.push(m);
+        results.push(api.adjoint?{...m,key:'dagger/'+m.key,adjoint:true}:m);
       }
     };
     if(!source.inputs.length){
@@ -356,10 +365,12 @@ var Theory=((M,G)=>{
   }
   function resolve(d,c,api){
     const {ruleId,direction,match}=c;
-    const r=theory(d).rules.find(a=>a.id===ruleId);
-    ensure(r&&directionOK(direction),'Choose a named rule and an explicit direction.');
+    const original=theory(d).rules.find(a=>a.id===ruleId);
+    ensure(original&&directionOK(direction),'Choose a named rule and an explicit direction.');
     ensure(typeof match==='string' && match.length,'Choose a concrete match before applying an equation.');
-    const parts=match.split('/');
+    const adjoint=match.startsWith('dagger/'),key=adjoint?match.slice(7):match;
+    const r=adjoint?adjointRule(d,original):original;
+    const parts=key.split('/');
     ensure(parts.length===4 && parts[0]===r.id&&parts[1]===direction,'The selected match belongs to a different rule or direction.');
     const graph=api.sound(d);ensure(graph.status==='derived',graph.reason);
     const entry=parts[2]?parts[2].split(',').map(k=>wire(d,k)):[];
@@ -369,8 +380,8 @@ var Theory=((M,G)=>{
     ensure(entry.length===source.inputs.length&&(!entry.length?!idx.initial.length:true),'Invalid input cut for this equation.');
     const block=cutFor(d,idx,new Set(ids),entry);
     const exact=matchBlock(d,idx,source,block,ruleId,direction);
-    ensure(exact&&exact.key===match,'The chosen match has changed. Find matches again.');
-    return {r,other,exact};
+    ensure(exact&&exact.key===key,'The chosen match has changed. Find matches again.');
+    return {r:original,other,exact,adjoint};
   }
   // Resolve a literal region for a built-in law. Inputs must form a simultaneous
   // ordered cut, and the named nodes must exhaust the synthesized source word.
@@ -507,12 +518,12 @@ var Theory=((M,G)=>{
   }
   function replace(d,c,api){
     fields(c,['type','ruleId','direction','match'],'rule application');
-    const {r,other,exact:m}=resolve(d,c,api);
+    const {r,other,exact:m,adjoint}=resolve(d,c,api);
     const {document,added,shifted,smoothed}=realize(d,other,m,api);
     const direction=c.direction==='forward'?'left to right':'right to left';
-    const reason=`User axiom “${r.name}” · ${direction}. The ordered boundary was checked. This step assumes the equation recorded in ${theory(d).name}.`;
-    return {document,axiom:{...clone(c),name:r.name,basis:basis(d,r),reason,ids:m.ids,entries:m.entries,exits:m.exits,
-      added,shifted,smoothed,label:r.name+' · '+(c.direction==='forward'?'L → R':'R → L')}};
+    const reason=`${adjoint?'Dagger of user axiom':'User axiom'} “${r.name}” · ${direction}. The ordered boundary was checked. This step assumes the equation recorded in ${theory(d).name}.`;
+    return {document,axiom:{...clone(c),...(adjoint?{adjoint:true}:{}),name:r.name,basis:basis(d,r),reason,ids:m.ids,entries:m.entries,exits:m.exits,
+      added,shifted,smoothed,label:r.name+(adjoint?' †':'')+' · '+(c.direction==='forward'?'L → R':'R → L')}};
   }
   const custom=new Set(['define_rule','remove_rule','apply_rule','rename_theory','merge_theory','edit_generator','delete_symbol']);
   function change(d,c,api){
@@ -598,6 +609,6 @@ var Theory=((M,G)=>{
     return M.validate(a);
   }
   return {ruleFormat,theoryFormat,libraryFormat,basisFormat,basis,matchesBasis,assumption,theory,defaults,identity,append,compile,checkRule,validate,library,readLibrary,mergeLibrary,blankLike,
-    capture,find,drawSide,exactRegion,realize,replace,change,isCustom:c=>custom.has(c.type)};
+    capture,find,adjointRule,drawSide,exactRegion,realize,replace,change,isCustom:c=>custom.has(c.type)};
 })(typeof module==='object'?require('./model.js'):Model,typeof module==='object'?require('./geometry.js'):Geometry);
 if(typeof module==='object')module.exports=Theory;

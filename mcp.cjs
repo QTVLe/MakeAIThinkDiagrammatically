@@ -31,7 +31,7 @@ const commands={
   bend_wire:object({wire:str,mode:{enum:['cup','cap','snake']},side:{enum:['left','right']},span:{type:'number',minimum:60,maximum:240}},['wire','mode','side']),
   set_structures:object({structure:object({format:{const:'weave-structures/1'},dagger:{type:'boolean'},pivotal:{type:'boolean'},twist:{enum:['none','balanced','ribbon']},unitaryTwist:{type:'boolean'}},['format','dagger','pivotal','twist','unitaryTwist'])},['structure']),
   dagger:object({}),
-  define_map:object({kind:{enum:['twist','pivotal','adjoint']},objects:array(str),generator:str},['kind']),
+  define_map:object({kind:{enum:['twist','pivotal','adjoint']},objects:array(str),generator:str,ruleId:{type:'string',description:'With kind adjoint, name a rule instead of one generator to prepare both sides.'}},['kind']),
   decorate:object({kind:{enum:['twist','pivotal']},wire:str,inverse:{type:'boolean'}},['kind','wire']),
   flip:object({id:str},['id']),
   types:object({id:str,types:array(str)},['id','types']),
@@ -70,7 +70,7 @@ register('edit_diagram','Submit ordered atomic commands. Use set_structures sepa
 register('find_rewrites','List checked local transformations. An optional selection of occurrence or wire IDs restricts the results.',{ids:array(str)});
 register('apply_rewrite','Apply a current checked rewrite by the exact ID returned from find_rewrites. Always rechecked before committing.',{...editFields,id:str},['revision','id'],false);
 register('capture_rule_side','Capture a supported region with ordered typed boundary and literal steps. By default uses human selection. Pass ids=[] for the whole diagram.',{ids:array(str)});
-register('find_rule_matches','Return exact ordered occurrences of a user axiom in one direction. Optionally restrict to selected ids. Ask the human to choose if ambiguous.',{ruleId:str,direction,ids:array(str)},['ruleId','direction']);
+register('find_rule_matches','Return exact ordered occurrences of a user axiom in one direction. Use adjoint true for the dagger consequence of that equation. Its original premise stays explicit. Optionally restrict to selected ids. Ask the human to choose if ambiguous.',{ruleId:str,direction,adjoint:{type:'boolean'},ids:array(str)},['ruleId','direction']);
 register('define_rule','Propose adding a literal typed user axiom. Requires browser review, including in direct mode. Use capture_rule_side to obtain the two sides.',{revision,rule,message},['revision','rule'],false);
 register('apply_rule','Replace one occurrence from find_rule_matches, with user axiom provenance. Re-read after every step. No automatic iteration.',{...editFields,...matchFields},['revision','ruleId','direction','match'],false);
 register('compare_in_theory','Check equality under all current user axioms. Uses free proofs, one exact substitution or a separating small scalar model. No successful witness means unknown. Supply full Weave documents.',{revision,source:{type:'object'},target:{type:'object'}},['revision','target']);

@@ -272,7 +272,10 @@ var Rules=((M,G)=>{
   }
   const theory=typeof module==='object'?require('./theory.js'):Theory;
   function capture(d,keys=[]){return theory.capture(d,keys,{sound});}
-  function matches(d,id,direction,selection=[]){return theory.find(d,id,direction,selection,{sound});}
+  function matches(d,id,direction,selection=[],adjoint=false){
+    ensure(typeof adjoint==='boolean','Choose the original or dagger equation.');
+    return theory.find(d,id,direction,selection,{sound,adjoint});
+  }
   function apply(d,commands){
     const result=execute(d,commands);
     return result?.format==='weave/1'?M.finish(result,d):result;
@@ -367,14 +370,14 @@ var Rules=((M,G)=>{
       }
       const left=adopt(a),right=adopt(b);
       let remaining=128;
-      for(const ax of rules.slice(0,32))for(const direction of ['forward','reverse']){
+      for(const adjoint of (sig.structure?.dagger?[false,true]:[false]))for(const ax of rules.slice(0,32))for(const direction of ['forward','reverse']){
         if(!remaining)break;
         try{
-          for(const match of matches(left,ax.id,direction).slice(0,remaining)){
+          for(const match of matches(left,ax.id,direction,[],adjoint).slice(0,remaining)){
             remaining--;
             try{
               const proof=verify.prove(left,right,match);
-              return {status:'equal',scope:'conditional',proof,reason:'By user axiom “'+ax.name+'” ('+direction+').'};
+              return {status:'equal',scope:'conditional',proof,reason:(adjoint?'By the dagger of user axiom “':'By user axiom “')+ax.name+'” ('+direction+').'};
             }catch{/* Another occurrence may have the desired endpoints. */}
           }
         }catch{/* Unsupported local cut. */}

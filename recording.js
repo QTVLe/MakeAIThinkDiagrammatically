@@ -47,7 +47,7 @@ var Recording=((M,G,R,J,T)=>{
           const {ruleId,direction,match}=raw.axiom,reverse=entry.action==='undo';
           const result=R.apply(reverse?after:before,{type:'apply_rule',ruleId,direction,match});
           const pinned=!Object.hasOwn(raw.axiom,'basis')||T.matchesBasis(raw.axiom.basis,result.axiom.basis);
-          if(pinned&&M.same(result.document,reverse?before:after)){
+          if(pinned&&raw.axiom.adjoint===result.axiom.adjoint&&M.same(result.document,reverse?before:after)){
             entry.proof=reverse?verify.reverse(result.proof):result.proof;
             verify.bind(entry.proof,before,after,'user axiom');
             entry.kind='user axiom';entry.reason=J.historyReason(result.axiom.reason,entry.action);entry.axiom=result.axiom;

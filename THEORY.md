@@ -18,6 +18,8 @@ Capture the second selection, or start a **New drawing** in the title menu to bu
 
 Press **E** to search by rule name or symbol. With a selection the finder counts matches inside it first. Turn off **Selection only** to include other occurrences. The finder checks ten rules at a time. If the viewport is crowded, the full match list remains available in the drawer.
 
+When **Braided dagger** is enabled, the finder offers **Take the dagger of both sides**. For example, given q ∘ f = h, match f† ∘ q† = h†. The visual order from top to bottom is q† then f†. If a required adjoint is absent, choose **Inspect adjoints** and review the new symbols before adding them. This adds definitions to the palette. The original equation is the only assumption in the certificate. Press **K** and open its numbered step to inspect both forms.
+
 **Left → right** and **Right → left** request literal matches in the chosen direction. Hover or focus a row to locate it, then click the corresponding number on the canvas or choose the row to preview and apply one occurrence. If a layout needs more space, the preview lists the adjustment or asks you to move neighbors. Ctrl+Z restores the previous drawing exactly. Click either rule thumbnail to start a drawing from that side. Examples include projectors, associativity, coassociativity, a fixed state, split/merge equations and symmetry on one named pair of objects.
 
 ## Place a state on the initial row

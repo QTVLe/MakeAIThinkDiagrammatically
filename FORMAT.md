@@ -55,7 +55,7 @@ A recording has format, initial (a complete diagram), and ordered steps. Each st
 
 - revision, at (Unix milliseconds), actor (human or ai), label and action (edit, undo or redo)
 - kind (geometry, construction, exploratory, verified or user axiom), optional rewrite ID and reason
-- for a user axiom, the rule ID, direction, concrete occurrence key and affected region in `axiom`. The starting snapshot of the original application supplies the defining rule.
+- for a user axiom, the rule ID, direction, concrete occurrence key and affected region in `axiom`. The starting snapshot of the original application supplies the defining rule. An adjoint application has `axiom.adjoint: true` and a match key prefixed by `dagger/`. Its proof uses `dagger-axiom` and cites the original equation. Replay rederives both sides. An older importer can safely downgrade such a step.
 - duration in ms, optional animation with duration, pause and message
 - optional caption, plain text up to 700 characters. The player stores presentation timings in animation.duration and animation.pause in ms. The editor allows 100–6000 ms for motion and 0–15000 ms for a pause.
 - after, the complete resulting diagram. The previous snapshot supplies before.

@@ -324,7 +324,8 @@ class Room {
       case 'stop_animation':this.checkRevision(a.revision);return this.stop();
       case 'find_rewrites':return {...head,rewrites:Rules.find(this.doc,this.select(a.ids||[])),expression:Rules.derive(this.doc)};
       case 'capture_rule_side':return {...head,side:Rules.capture(this.doc,this.select(a.ids??this.human.ids))};
-      case 'find_rule_matches':return {...head,ruleId:a.ruleId,direction:a.direction,provenance:'user axiom',matches:Rules.matches(this.doc,a.ruleId,a.direction,this.select(a.ids??[]))};
+      case 'find_rule_matches':return {...head,ruleId:a.ruleId,direction:a.direction,provenance:'user axiom',
+        ...(a.adjoint?{adjoint:true}:{}),matches:Rules.matches(this.doc,a.ruleId,a.direction,this.select(a.ids??[]),a.adjoint)};
       case 'apply_rule':return this.propose({...a,action:{type:'edit',commands:[axiomCommand(a)]}});
       case 'define_rule':return this.propose({...a,mode:'preview',action:{type:'edit',commands:[{type:'define_rule',rule:a.rule}]}});
       case 'compare_in_theory':{

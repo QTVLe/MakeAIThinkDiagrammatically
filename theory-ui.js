@@ -36,6 +36,7 @@ function ruleCard(d,r){
     <div class="row">${axiomBadge}<span class="thin">${r.left.inputs.length} in · ${r.left.outputs.length} out</span></div>
     ${launchableSides(d,r)}
     <div class="directions">${panelButton('findRule','Left → right',key+' data-dir="forward"')}${panelButton('findRule','Right → left',key+' data-dir="reverse"')}</div>
+    ${d.math.structure?.dagger?panelButton('findRule','Dagger of both sides…',key+' data-dir="forward" data-adjoint="true"','outline full'):''}
     </article>`;
 }
 function isWorkshop(d){
@@ -124,9 +125,19 @@ function browseMatches(d,state){
   const r=Theory.theory(d).rules.find(t=>t.id===state.id);
   if(!r){theoremUI.browser=null;return theoryTabs(d);}
   if(!selected.length)state.filter=false;
-  let list=[],error='';
-  try{list=Rules.matches(d,r.id,state.direction,state.filter?selected:[]);}
-  catch(e){error=e.message;}
+  let list=[],error='',shown=r,prepare=false;
+  try{
+    if(state.adjoint)shown=Theory.adjointRule(d,r);
+    list=Rules.matches(d,r.id,state.direction,state.filter?selected:[],!!state.adjoint);
+  }catch(e){
+    error=e.message;
+    if(state.adjoint&&d.math.structure?.dagger&&shown===r){
+      try{
+        const next=Rules.apply(d,{type:'define_map',kind:'adjoint',ruleId:r.id});
+        prepare=next.math.generators.length>d.math.generators.length;
+      }catch{/* Explicit display of the unsupported case below. */}
+    }
+  }
   state.list=list;state.revision=s.revision;
   const places=list.map(m=>G.bounds(d,m.ids.length?m.ids:m.wires));
   state.places=places;
@@ -139,10 +150,13 @@ function browseMatches(d,state){
     return [row,col].filter(Boolean).join(' · ')||'Occurrence '+(i+1);
   }
   return `<div class="row">${btn('leaveMatches','undo','Rules')}${axiomBadge}</div>
-    <h2 class="wrapTitle">${esc(r.name)}</h2>${rulePictures(d,r)}
+    <h2 class="wrapTitle">${esc(r.name)}${state.adjoint?' †':''}</h2>
+    ${state.adjoint?'<p>The original user axiom remains the premise. Taking the dagger reverses composition and inverts crossings.</p>':''}
+    ${state.adjoint&&shown===r?'<h3>Original equation</h3>':''}${rulePictures(d,shown)}
+    ${d.math.structure?.dagger||state.adjoint?panelButton('switchAdjoint',state.adjoint?'Show original equation':'Take dagger of both sides','','outline full'):''}
     <div class="segments">${['forward','reverse'].map((dir,i)=>panelButton('findRule',i?'Right → left':'Left → right',`data-id="${r.id}" data-dir="${dir}"`,dir===state.direction?'active':'')).join('')}</div>
     <div class="row"><h3>${list.length} exact match${list.length===1?'':'es'}</h3>${selected.length?panelButton('filterMatches',state.filter?'Show all':'Selection only','','mutedLink'):''}</div>
-    ${error?`<p class="repair">${esc(error)}</p>${btn('status','issue','Inspect drawing')}`:!list.length?'<p>No exact occurrence here. Check generator IDs, order and crossing signs, or select the region first.</p>':'<p>Preview a numbered match on the board or choose one here. Hover a row to locate it.</p>'}
+    ${error?`<p class="repair">${esc(error)}</p>${prepare?btn('prepareAdjoints','plus','Define missing adjoints…','','primary full'):btn('status','issue','Inspect drawing')}`:!list.length?'<p>No exact occurrence here. Check generator IDs, order and crossing signs, or select the region first.</p>':'<p>Preview a numbered match on the board or choose one here. Hover a row to locate it.</p>'}
     ${list.map((m,i)=>{
       const b=places[i];
       const description=m.ids.map(k=>{const n=M.node(d,k);return n.kind==='box'?M.label(d,n.generator):n.sign===1?'β':'β⁻¹';}).join(' · ')||'Identity';
@@ -180,8 +194,9 @@ function previewRule(i){
   const result=Rules.apply(d,c),a=result.axiom,z=result.document;
   const after=a.added.length?a.added:m.entries.filter(k=>M.wire(z,k));
   theoremUI.expected=s.revision;
-  modal('Apply “'+a.name+'”',`<div class="row"><span>${axiomBadge} · ${esc(Theory.theory(d).name)}</span><span>Match ${i+1} · ${m.direction==='forward'?'Left → right':'Right → left'}</span></div>
+  modal((a.adjoint?'Apply dagger of “':'Apply “')+a.name+'”',`<div class="row"><span>${axiomBadge} · ${esc(Theory.theory(d).name)}</span><span>Match ${i+1} · ${m.direction==='forward'?'Left → right':'Right → left'}</span></div>
     <div class="compareRule"><div><h3>Current board</h3>${theoryThumb(d,[...m.ids,...m.wires])}</div><div><h3>Proposed board</h3>${theoryThumb(z,after)}</div></div>
+    ${a.adjoint?'<p>The checker reconstructs the adjoint of each side from the original axiom. No new assumption is added.</p>':''}
     <p>Only the highlighted occurrence will be replaced. The ordered inputs and outputs agree.</p>
     ${a.shifted.length?`<p class="repair">The preview moves ${a.shifted.length} lower elements down to make room.</p>`:''}
     ${a.smoothed?'<p class="repair">The new path needs its boundary bends smoothed.</p>':''}
@@ -268,7 +283,17 @@ function wireTheory(){
         return edit(c,[]);
       },'Save axiom');
     },
-    findRule:b=>{ui.browser={id:b.dataset.id,direction:b.dataset.dir,filter:!!ui.browser?.filter};},
+    findRule:b=>{ui.browser={id:b.dataset.id,direction:b.dataset.dir,filter:!!ui.browser?.filter,
+      adjoint:b.dataset.adjoint==='true'||!!(ui.browser?.id===b.dataset.id&&ui.browser.adjoint)};},
+    switchAdjoint:()=>{ui.browser.adjoint=!ui.browser.adjoint;},
+    prepareAdjoints:()=>{
+      const c={type:'define_map',kind:'adjoint',ruleId:ui.browser.id};
+      const next=Rules.apply(s.doc,c),added=next.math.generators.slice(s.doc.math.generators.length);
+      M.ensure(added.length,'All required maps already exist.');
+      const rows=added.map(g=>'<p><strong>'+esc(M.label(next,g.id))+'</strong> · '+types(next,g.inputs)+' → '+types(next,g.outputs)+'</p>').join('');
+      guarded('Add the adjoints?',rows+'<p>This adds the displayed maps to the signature. The drawing and the original axiom stay in place. You can undo the addition.</p>',
+        ()=>edit(c),'Add to signature');
+    },
     leaveMatches:()=>{ui.browser=null;},
     filterMatches:()=>{ui.browser.filter=!ui.browser.filter;},
     rulePreview:b=>previewRule(Number(b.dataset.index)),

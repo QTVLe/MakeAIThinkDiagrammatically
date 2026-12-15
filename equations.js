@@ -13,20 +13,21 @@ function equationFinder(initialQuery=''){
     theoremUI.tab='rules';renderDrawer();
     return message('Capture a new equation or choose an example theory.');
   }
-  let restrict=selected.length>0,skip=0;
+  let restrict=selected.length>0,skip=0,adjoint=false;
   const page=10,query=typeof initialQuery==='string'?initialQuery:'';
   const chosen=[...selected],cache=new Map();
   modal('Find equations',`<div class="equationQuery"><label for="equationText" class="sr">Equation or symbol</label>
     <input id="equationText" type="search" value="${esc(query)}" placeholder="Filter by equation or symbol" autocomplete="off">
     ${chosen.length?`<label class="scopeCheck"><input id="equationScope" type="checkbox" checked> Selection only · ${chosen.length}</label>`:''}
+    ${snapshot.math.structure?.dagger?'<label class="scopeCheck"><input type="checkbox" id="equationAdjoint"> Take the dagger of both sides</label>':''}
     <p>Choose a direction to inspect exact occurrences. Every use remains a user axiom.</p></div>
     <div id="ruleOptions"></div><div id="optionPages" class="row"></div>`);
   const input=$('#equationText'),box=$('#ruleOptions'),pages=$('#optionPages');
   const current=()=>rev===s.revision&&M.same(chosen,selected);
   function count(rule,direction){
-    const key=rule.id+'/'+direction+'/'+restrict;
+    const key=rule.id+'/'+direction+'/'+restrict+'/'+adjoint;
     if(!cache.has(key)){
-      try{cache.set(key,Rules.matches(snapshot,rule.id,direction,restrict?chosen:[]).length);}
+      try{cache.set(key,Rules.matches(snapshot,rule.id,direction,restrict?chosen:[],adjoint).length);}
       catch(error){cache.set(key,error.message);}
     }
     return cache.get(key);
@@ -35,6 +36,10 @@ function equationFinder(initialQuery=''){
     const q=input.value.trim().toLowerCase().split(/\s+/);
     const match=r=>{
       const names=[r.name];
+      if(adjoint)try{
+        const q=Theory.adjointRule(snapshot,r);
+        for(const step of [...q.left.steps,...q.right.steps])if(step.generator)names.push(M.label(snapshot,step.generator));
+      }catch{/* Missing maps are explained in the rule card. */}
       for(const side of [r.left,r.right]){
         names.push(...side.inputs,...side.outputs);
         for(const op of side.steps)names.push(op.generator?M.label(snapshot,op.generator):op.sign===1?'β':'β⁻¹');
@@ -50,13 +55,13 @@ function equationFinder(initialQuery=''){
       const useful=dirs.some(v=>Number.isInteger(v)&&v>0);
       const pick=(k,i)=>`<button type="button" class="outline" data-pick="${r.id}" data-dir="${k}" ${Number.isInteger(dirs[i])&&dirs[i]>0?'':'disabled'}>
         ${i?'Right → left':'Left → right'}<strong>${Number.isInteger(dirs[i])?dirs[i]:'?'}</strong></button>`;
-      return {useful,html:`<article class="ruleOption ${useful?'':'noCandidates'}">
-        <div class="row"><strong>${esc(r.name)}</strong>${axiomBadge}</div>
+      return {useful,issue,html:`<article class="ruleOption ${useful?'':'noCandidates'}">
+        <div class="row"><strong>${esc(r.name)}${adjoint?' †':''}</strong>${axiomBadge}</div>
         <div class="directions">${pick('forward',0)}${pick('reverse',1)}</div>
-        ${issue?`<p class="repair">${esc(issue)}</p>`:''}
+        ${issue?`<p class="repair">${esc(issue)}</p>${adjoint?'<button type="button" class="outline full" data-pick="'+r.id+'" data-dir="forward">Inspect adjoints…</button>':''}`:''}
       </article>`};
     }).sort((a,b)=>Number(b.useful)-Number(a.useful));
-    box.innerHTML=(cards.length&&!cards.some(c=>c.useful)?`<p class="finderNote">${restrict?'No matches here. Clear “Selection only” to check the whole board.':'No exact matches on this page. Check the types, signs and order of the drawing.'}</p>`:'')+
+    box.innerHTML=(cards.length&&!cards.some(c=>c.useful||c.issue)?`<p class="finderNote">${restrict?'No matches here. Clear “Selection only” to check the whole board.':'No exact matches on this page. Check the types, signs and order of the drawing.'}</p>`:'')+
       (cards.map(c=>c.html).join('')||'<p>No equation with that name or symbol.</p>');
     box.scrollTop=0;
     pages.innerHTML=items.length>page?`<button type="button" data-page="-1" ${skip?'':'disabled'}>Previous</button>
@@ -66,7 +71,7 @@ function equationFinder(initialQuery=''){
     if(!b||b.disabled)return;
     if(!current()){$('#error').textContent='This drawing or selection changed. Reopen Find equations.';return;}
     dialog.close();
-    Object.assign(theoremUI,{tab:'rules',browser:{id:b.dataset.pick,direction:b.dataset.dir,filter:restrict},focus:[],error:''});
+    Object.assign(theoremUI,{tab:'rules',browser:{id:b.dataset.pick,direction:b.dataset.dir,filter:restrict,adjoint},focus:[],error:''});
     if(drawer!=='theory')toggleDrawer('theory');else renderDrawer();
     paint();
   };
@@ -78,6 +83,7 @@ function equationFinder(initialQuery=''){
     e.preventDefault();const options=box.querySelectorAll('[data-pick]:enabled');
     if(options.length===1)pick(options[0]);else options[0]?.focus();
   };
+  if($('#equationAdjoint'))$('#equationAdjoint').onchange=e=>{adjoint=e.target.checked;skip=0;present();};
   if(chosen.length)$('#equationScope').onchange=e=>{restrict=e.target.checked;skip=0;present();};
   present();input.focus();input.select();
 }

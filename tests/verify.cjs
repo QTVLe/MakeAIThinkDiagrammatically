@@ -13,9 +13,9 @@ function run(args,env={}){
   if(result.error)log(result.error.message);
   if(result.status!==0){failed++;log('Failed command · node '+args.join(' '));}
 }
-run(['--test','tests/kernel.test.cjs','tests/structures.test.cjs','tests/model.test.cjs','tests/theory.test.cjs','tests/block.test.cjs','tests/state.test.cjs','tests/assembly.test.cjs','tests/advice.test.cjs','tests/inbox.test.cjs','tests/provenance.test.cjs']);
+run(['--test','tests/kernel.test.cjs','tests/structures.test.cjs','tests/dagger.test.cjs','tests/model.test.cjs','tests/theory.test.cjs','tests/block.test.cjs','tests/state.test.cjs','tests/assembly.test.cjs','tests/advice.test.cjs','tests/inbox.test.cjs','tests/provenance.test.cjs']);
 run(['tests/certificates.cjs']);
-for(const name of ['playtest','playground','strands','structures','pen','layout','studio','lessons','theory','library','reference','block','state','anchor','equations','axiom-motion','collaboration','canvas','models','inferences','contrast','vision','axioms','review','proofs','replay','timeline','presentation','examples','sketchbook','workshop','advice','inbox','provenance'])run([`tests/${name}.cjs`]);
+for(const name of ['playtest','playground','strands','structures','dagger','pen','layout','studio','lessons','theory','library','reference','block','state','anchor','equations','axiom-motion','collaboration','canvas','models','inferences','contrast','vision','axioms','review','proofs','replay','timeline','presentation','examples','sketchbook','workshop','advice','inbox','provenance'])run([`tests/${name}.cjs`]);
 if(process.platform==='win32'){
   run(['tests/launch.cjs',...(process.argv.includes('--bundled')?['--bundled']:[])]);
   const edge=path.join(process.env['ProgramFiles(x86)']||process.env.ProgramFiles,'Microsoft','Edge','Application','msedge.exe');
