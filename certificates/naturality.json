@@ -1,0 +1,98 @@
+{
+  "format": "weave-proof/1",
+  "signature": {
+    "objects": [
+      "A",
+      "Ap",
+      "B",
+      "Bp"
+    ],
+    "generators": [
+      {
+        "id": "f",
+        "inputs": [
+          "A"
+        ],
+        "outputs": [
+          "Ap"
+        ]
+      },
+      {
+        "id": "g",
+        "inputs": [
+          "B"
+        ],
+        "outputs": [
+          "Bp"
+        ]
+      }
+    ]
+  },
+  "start": {
+    "inputs": [
+      "A",
+      "B"
+    ],
+    "steps": [
+      {
+        "at": 0,
+        "generator": "f"
+      },
+      {
+        "at": 1,
+        "generator": "g"
+      },
+      {
+        "at": 0,
+        "sign": 1
+      }
+    ],
+    "outputs": [
+      "Bp",
+      "Ap"
+    ]
+  },
+  "steps": [
+    {
+      "prefix": [],
+      "suffix": [],
+      "offset": 0,
+      "rule": {
+        "law": "naturality",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "f": "f",
+        "g": "g",
+        "sign": 1
+      },
+      "reverse": false
+    }
+  ],
+  "assumptions": [],
+  "end": {
+    "inputs": [
+      "A",
+      "B"
+    ],
+    "steps": [
+      {
+        "at": 0,
+        "sign": 1
+      },
+      {
+        "at": 0,
+        "generator": "g"
+      },
+      {
+        "at": 1,
+        "generator": "f"
+      }
+    ],
+    "outputs": [
+      "Bp",
+      "Ap"
+    ]
+  }
+}

@@ -52,10 +52,11 @@ async function run(){
     await screenshot('cancelled');log('Dragging an inverse crossing onto its partner cancels both to an identity');
     await example('double');
     assert.equal((await cli.call('find_rewrites')).rewrites.length,0);
-    assert.equal((await cli.call('compare_diagrams',{target:id})).status,'unknown');
+    const negative=await cli.call('compare_diagrams',{target:id});
+    assert.equal(negative.status,'disproved');assert.equal(negative.invariant,'artin');
     await assert.rejects(()=>cli.call('apply_rewrite',{id:'cancel:top:beta',revision:5}),/No such checked/);
     await click('[data-act=moves]');await screenshot('positive-pair');await click('[data-act=closeDrawer]');
-    log('Two positives never cancel, including a forged rule ID and an ambiguous equality query');
+    log('Two positives never cancel, including a forged rule ID and a free-group comparison');
     await example('yb');await click('[data-act=moves]');await delay(210);
     await screenshot('yang-baxter');
     await click('[data-act=rewrite]');await waitFor('s.revision===7 && Motion.active');await delay(500);

@@ -1,0 +1,39 @@
+/* Keep the board quiet. Details live in the existing drawer and dialog. */
+#statePreview .diagramThumb{display:block;width:100%;height:clamp(115px,23vh,208px);margin-top:12px}
+#statePreview .formula{max-height:7em;overflow:auto}
+#statePosition{max-width:100%;text-overflow:ellipsis}
+#dialog:has(#statePosition) form{min-width:0}
+#status[data-proof=conditional]{color:#7142a0}
+#status[data-proof=conditional]>svg{background:#f2e9ff}
+#status[data-proof=draft]:not(.warn){color:#556784}
+#status[data-proof=draft]:not(.warn)>svg{background:#eaf0fa}
+.certificateCard,.proofNotice,.proofPremise,.separation{color:#1c6652;background:#edf8f3;padding:12px 14px;border-radius:12px;margin:12px 0;overflow-wrap:anywhere}
+button.certificateCard{display:flex;align-items:center;gap:9px;width:100%;height:auto;white-space:normal;text-align:left}
+button.certificateCard:hover{background:#ddf3e9}
+.certificateCard>span{flex:1;min-width:0}
+.certificateCard small,.proofTrace small,.proofTerm small{display:block;margin-top:3px;font:12px/1.45 system-ui,sans-serif}
+.certificateCard.condition,.proofNotice.condition,.proofPremise{background:#f5efff;color:#6a4092}
+button.certificateCard.condition:hover{background:#eee4ff}
+.proofNotice.warn,.separation{background:#fff4e5;color:#864b1c}
+#dialog .proofNotice p,#dialog .separation p{color:inherit;margin:4px 0 0}
+.kernelInfo,.proofData{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.kernelInfo summary,.proofData summary{cursor:pointer;font-weight:600;font-size:13px;line-height:1.6;padding:4px 0;color:#405778}
+.proofData pre{background:#f5f7fc;border-radius:10px;user-select:text;font:12px/1.5 Consolas,monospace;max-height:230px;overflow:auto;padding:12px}
+.proofTerm,.separation p{font:italic 17px/1.5 'Cambria Math',Georgia,serif;overflow-wrap:anywhere;user-select:text}
+.proofTerm{border-radius:9px;padding:8px 12px;margin:6px 0;color:#283d6b;background:#f5f8fd}
+.proofPremise .proofTerm{background:#fff}
+.proofTerm small{color:#536681}
+.proofTrace{margin:10px 0 0;padding:0;list-style:none;max-height:min(28vh,270px);overflow:auto}
+.proofTrace li{display:flex;gap:10px;align-items:baseline;padding:8px 0;overflow-wrap:anywhere}
+.proofTrace li>span{flex:0 0 24px;text-align:center;line-height:24px;background:#edf1fb;border-radius:50%;color:#3859a8;font-size:12px}
+.proofTrace small{color:#5c6a81}
+.proofFigures{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
+.proofFigures>svg:not([width="20"]){width:100%;height:152px;background:#f9fbff;border:1px solid #e6edf7;border-radius:12px}
+#dialog:has(.proofNotice){max-width:min(520px,calc(100% - 20px))}
+#dialog:has(.proofNotice) form{min-width:0}
+#dialog .compareResult.separated{color:#975310;background:#fff3e2}
+@media (max-width:480px) {
+  .proofFigures>svg:not([width="20"]){height:120px}
+  #dialog:has(.proofNotice){padding:14px}
+  #dialog:has(.proofNotice) .actions{flex-wrap:wrap}
+}

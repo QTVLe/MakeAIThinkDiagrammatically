@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
@@ -9,16 +9,23 @@
 <link rel="stylesheet" href="theory.css">
 <link rel="stylesheet" href="studio.css">
 <link rel="stylesheet" href="sketchbook.css">
+<link rel="stylesheet" href="proof.css">
+<link rel="stylesheet" href="night.css">
 <script defer src="model.js"></script>
 <script defer src="geometry.js"></script>
 <script defer src="cuts.js"></script>
 <script defer src="theory.js"></script>
 <script defer src="block-law.js"></script>
+<script defer src="kernel.js"></script>
+<script defer src="verification.js"></script>
+<script defer src="duals.js"></script>
+<script defer src="structures.js"></script>
 <script defer src="rules.js"></script>
 <script defer src="journal.js"></script>
 <script defer src="recording.js"></script>
 <script defer src="view.js"></script>
 <script defer src="motion.js"></script>
+<script defer src="canvas-image.js"></script>
 <script defer src="live.js"></script>
 <script defer src="review.js"></script>
 <script defer src="timeline.js"></script>
@@ -36,11 +43,16 @@
 <script defer src="advice.js"></script>
 <script defer src="inbox.js"></script>
 <script defer src="advice-ui.js"></script>
+<script defer src="strands.js"></script>
+<script defer src="strand-ui.js"></script>
+<script defer src="structure-ui.js"></script>
+<script defer src="pen.js"></script>
+<script defer src="proof-ui.js"></script>
 <script defer src="workspace.js"></script>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="weave.svg" alt="" width="32" height="32"><b>Weave</b><button id="labAbout" data-act="labAbout" aria-label="Try the lab" title="Try the lab">Lab</button></div>
+  <div class="brand"><img src="weave.svg" alt="" width="32" height="32"><b>Weave</b><button id="labAbout" data-act="labAbout" aria-label="What’s new in Weave 3.0" title="What’s new in Weave 3.0">3.0</button></div>
   <span class="divider"></span>
   <button id="document" title="Switch examples, open or rename a diagram"><span id="title">Naturality</span><i data-icon="down"></i></button>
   <span id="sync" role="status"></span><span class="spacer"></span>
@@ -59,10 +71,10 @@
       <div id="morphisms"></div>
       <div class="sectionHead"><h3>Braiding</h3></div>
       <div class="crossings" id="braids"></div>
-      <div id="paletteHint">Drag a piece onto the canvas, or click to place it. Tap two open ports to connect.</div>
+      <div id="paletteHint">Drag a strand to a port or another end. Pull over to cross. Hold Alt to sketch freely.</div>
       <button id="learnShortcut" data-act="lessons"><i data-icon="book"></i>Learn by doing</button>
     </div>
-    <div class="sideFoot"><button data-act="help"><i data-icon="help"></i>Quick guide</button><kbd>?</kbd></div>
+    <div class="sideFoot"><button data-act="help"><i data-icon="help"></i>Quick guide</button><kbd>?</kbd><button id="themeMode" data-act="themeMode" aria-label="Use light mode">☀</button></div>
   </aside>
   <section id="canvas" aria-label="String diagram editor">
     <svg id="board" role="application" aria-label="Diagram. Drag a box to move or pull a wire anywhere to bend it." tabindex="0" xmlns="http://www.w3.org/2000/svg">
@@ -78,6 +90,7 @@
     <div id="tools" class="float toolbar" role="toolbar" aria-label="Drawing tools">
       <button data-act="quick" title="Find a piece or action (/)" aria-label="Find a piece or action"><i data-icon="plus"></i></button>
       <button data-act="select" class="active" title="Select &amp; shape (V)" aria-label="Select and shape"><i data-icon="arrow"></i></button>
+      <button data-act="ink" aria-pressed="false" title="Draw with pen or mouse (D)" aria-label="Draw strands and boxes"><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="m4 16 12-12a3 3 0 0 1 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4M12 20h9"/></svg></button>
       <button data-act="pan" title="Pan (Space + drag)" aria-label="Pan"><i data-icon="hand"></i></button>
       <span class="divider"></span>
       <button data-act="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><i data-icon="undo"></i></button>

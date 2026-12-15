@@ -1,56 +1,59 @@
-# Weave · Interactive string diagrams
+# Weave 3.0 · Interactive string diagrams
 
-Draw typed processes, bend strands by hand and try braided identities on a shared mathematical canvas. Weave 2.10 Lab is a local playtest. You can explore the examples without an account, an AI client or a network connection.
+Weave is a local mathematical canvas. Draw a process, reshape a strand, try a move, then inspect the exact claim and its assumptions. The editor and its JavaScript checker work offline. AI collaboration is optional.
 
-**[Download the project ZIP](https://github.com/QTVLe/MakeAIThinkDiagrammatically/archive/refs/heads/main.zip)** · [Single-file editor](Weave-Lab.html) · [Theory and rules](THEORY.md) · [Local collaboration](MCP.md)
+**[Download this development branch](https://github.com/QTVLe/MakeAIThinkDiagrammatically/archive/refs/heads/weave-v3.zip)** · [Single-file editor](Weave-Lab.html) · [Theory and rules](THEORY.md) · [Local collaboration](MCP.md) · [Checker guide](KERNEL.md) · [Verification kernel](kernel.js)
 
-## Open Weave
+## Try the editor
 
-1. Download the ZIP and extract it into a new folder.
-2. Double-click **Weave-Lab.html**. The editor runs offline in a recent desktop browser. You can also download just that file using GitHub’s **Download raw file** button.
-3. In the **Naturality** example, choose **Moves → Preview**. Compare the two diagrams and choose **Apply move**. Press Ctrl+Z or Cmd+Z to undo.
+1. Extract the ZIP and open **Weave-Lab.html** in a recent desktop browser. To download only the editor, open its GitHub file and choose **Download raw file**.
+2. In **Naturality**, press **R** to pin the starting drawing. Choose **Moves → Preview → Apply move**. Press **R** again to compare. Open **Inspect certificate** to see the two typed terms and the law between them. **K** checks the continuous calculation ending at the current board.
+3. Try dragging a box, pulling a wire or using **Undo**. Open the drawing title menu for Yang–Baxter, inverse crossings, two positive crossings and more examples.
+4. Choose **New drawing**. An object gives an identity strand. A box comes with a short strand at each port. Drag an end to a matching tip or to a compatible box port. Weave asks before changing any signature. Removing a port in a definition trims the corresponding strands on every occurrence of that generator in this drawing.
+5. Select the **pen** or press **D**. Draw a strand, reverse direction for an evaluation or coevaluation, or outline a box. Return to the arrow with **V**. A finger pans by default. Use two fingers to zoom.
+6. If a status warning mentions a missing strand, open **Diagram check → Preview repair**. Choose which side of a live strand introduces the state, or place it in the initial row. Check the expression before committing. The curves stay in place.
+7. Use **Save** to keep a drawing as JSON. **Share** in a portable editor can produce a single editable HTML copy. Export a recording separately to preserve history. Open only trusted HTML. Use JSON for exchanging data with unfamiliar collaborators.
 
-![Naturality of the positive braiding. On the left f and g precede the crossing. On the right g and f follow it, with both boxes still on their original strands.](docs/naturality.svg)
+### Tablet and pen
 
-**Try it by hand.** Select *f*, Shift-click *g*, then drag either box onto the crossing. Watch the preview before releasing. Esc cancels the drag. Alt allows a free move. Pull any point of a strand to reshape it.
+The [tablet package](PORTABLE.md#tablet-edition) is an installable static editor. It caches the checker for offline use. It requires an initial trusted HTTPS address or a device-local static server. The [installation steps](packaging/tablet-install.txt) explain how to check offline readiness and move work between devices with JSON. The Windows command server stays on its own computer.
 
-## Explore a theory
+## Mathematics
 
-- Open the drawing title and choose **New drawing**. Use **Choose a piece** or the signature palette, then drag between ports. Pull from a port into empty space to create a boundary.
-- Use an explicit **Over** or **Under** crossing. Weave asks how to interpret an unmarked intersection. Incomplete and exploratory drawings are welcome.
-- Choose **Theory → Try the projector workshop** to capture the two sides of *p ∘ p = p*. Preview a numbered occurrence and apply the rule. The history records the assumption as a **user axiom**.
-- Compare **Inverse crossings** with **Two positive crossings**. A verified cancellation requires inverse crossings. A missing match leaves equality **unknown**.
+- Flow is top to bottom. Boundaries are ordered. A positive crossing carries the left input over the right. A negative crossing on X,Y is the inverse of the positive crossing on Y,X. Two positives do not cancel.
+- Intentional pulls may construct an explicit crossing with the moving strand over. Incidental overlaps remain drawing issues. The checker reads the port graph, its ordered cuts and the signs, independently of positions.
+- Left and right duals remain distinct. A true evaluation or coevaluation can participate in a snake identity. A named two-legged state or effect may look like a turn without acquiring this law. The empty word represents the tensor unit.
+- **Theory → Structures** offers a dagger with unitary braiding, a pivotal map from A to Aᴿᴿ, a balanced twist or a ribbon twist. Twist unitarity requires a separate choice. Try the worked examples from this panel.
+- Define a named equation in **Theory** using two concrete sides with the same ordered boundary. Preview an exact occurrence in either direction. History records it as a **user axiom**. Changes to the same rule ID cannot retroactively justify a proof.
+- A typed term alone certifies no equality. Comparisons distinguish a checked equality, a separating witness and **Unknown**. With equations, choose **Check with current equations** to try a literal substitution or a finite scalar counterexample. There is no general proof search.
 
-Use **Save** to keep an editable JSON drawing. In the single-file editor, **Share** creates a clean editor or a copy with the current drawing and its theory. Check the included labels and equations before sharing. A drawing does not include the edit history. Use **History → Export log** to send a replay.
-
-## Run a local collaboration session
-
-With [Node.js](https://nodejs.org/) 22 or newer, double-click **Launch Weave.cmd** on Windows. From a terminal in the extracted project folder you can also run
+[Walk through the nine examples](KERNEL.md#five-minute-audit) to reproduce a free proof, a proof under a named assumption and a counterexample. [The kernel](kernel.js) has no imports. The [graph reader](verification.js) reconstructs the mathematical expression separately from the visual editor. Inspect or recheck an exported certificate with Node.js 22+.
 
 ```sh
-node server.cjs
+node verify.cjs certificates/naturality.json
+node verify.cjs certificates/naturality.json --against certificates/naturality-end.json
 ```
 
-Open [127.0.0.1:43127](http://127.0.0.1:43127/) and keep the terminal open. Two tabs can share the same drawing on this computer. Ctrl+C stops the server. The offline HTML and this session have separate storage. Use **Save** and **Open JSON file** to move a drawing between them.
+The second form also checks the conclusion and its assumptions against the mathematical graph in a saved drawing. These checks are implemented in ordinary JavaScript and cover specific laws. They do not establish correctness of the program in a proof assistant.
 
-For a model-free rehearsal, open **Naturality**, then run **Try MCP demo.cmd** or `node demo.cjs` in a second terminal. In Weave, preview the proposal and decide whether to apply it. The [MCP guide](MCP.md) covers connecting a local client and the optional read-only advice workflow. External clients can send diagram data to their providers and may use your account allowance. Keep the server on loopback. Never share the session folder or its credentials.
+## Work with a local AI client
 
-## What the Lab changes
+With Node.js 22+ installed, double-click **Launch Weave.cmd** on Windows or run `node server.cjs`. Open [127.0.0.1:43127](http://127.0.0.1:43127/) and keep the terminal open. Ctrl+C stops the room. This session and the offline file have separate storage. Use JSON to move a drawing between them.
 
-The Lab previews checked moves before release, predicts how an unbound braid strand will take a type and shows both sides of an equation together. In the shared workspace, saving during proposal review shows which drawing will be saved. Undo prompts before reverting an edit observed from another tab during that connection. History remains shared.
+For a model-free demonstration, select **Naturality**, then run **Try MCP demo.cmd** or `node demo.cjs`. Review the proposed slide in the browser. A connected MCP client can read the diagram and checker result, request an opt-in diagram image, propose changes at a specific revision and retrieve the resulting proof. Use **Preview first**. Press Escape to interrupt a demonstration.
 
-This is an exploratory editor for free strict braided monoidal categories with optional explicit equations. It checks a limited set of moves and concrete typed matches. Layout warnings, free-theory checks and user assumptions have different meanings.
+The optional **Ask Codex** workflow uses an installed, signed-in client for a single read-only recommendation and may consume the account’s allowance. For visual advice, first enable **Share diagram images** and then choose **Also send one diagram image** when asking. The picture option starts off for each request. Clients can send diagram data to providers. Keep the room on loopback. Never share session folders or credentials.
 
-## Build and test
+## Develop and test
 
-There is no package installation step. With Node.js 22+ and Chrome or Edge installed, run
+There is no package installation step. Start from `index.html` or the local server when changing source files. With Node.js 22+ and Chrome or Edge installed, run
 
 ```sh
+node --test tests/kernel.test.cjs tests/structures.test.cjs
 node packaging/render.cjs
-node tests/playtest.cjs
 node tests/verify.cjs
 ```
 
-The renderer builds the offline editor in `dist`. See [portable builds and testing](PORTABLE.md) for the Windows package, optional runtime download and verification. This source distribution includes the offline HTML. A standalone Windows executable is produced by the Windows build.
+After changing browser assets, copy the rebuilt `dist/Weave-3.0.html` to `Weave-Lab.html` before the full consistency check. The full suite exercises actual browser interaction and local stdio MCP. Pen tests use synthetic pointer input. Physical Apple Pencil and iPadOS Safari testing is still needed.
 
-[Document format](FORMAT.md) · [Architecture](DESIGN.md) · [Examples](examples/) · [Third-party notices](NOTICES.md)
+See [portable builds](PORTABLE.md), [document format](FORMAT.md), [design](DESIGN.md), [examples](examples/) and [third-party notices](NOTICES.md). Please report the edition, browser, input device, reproduction steps and expected mathematical law with feedback. A minimal nonprivate JSON drawing makes a good regression case.

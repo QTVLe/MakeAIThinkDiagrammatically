@@ -4,9 +4,9 @@ const {execFileSync}=require('node:child_process');
 const {root,dest,release,local,set,files,sha}=require('./render.cjs');
 const runDir=path.join(root,'.test-run');
 const cache=path.join(runDir,'portable-build');
-const archive=path.join(dest,'Weave-Lab-Windows-x64.zip');
-const web=path.join(dest,'Weave-Lab.html');
-const top='Weave 2.10';
+const archive=path.join(dest,'Weave-3.0-Windows-x64.zip');
+const web=path.join(dest,'Weave-3.0.html');
+const top='Weave 3.0';
 const node='node-v24.24.0-win-x64';
 const pinned={
   [node+'.zip']:'97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc',
@@ -53,11 +53,13 @@ function packagedFiles(){
     if(/(?:[A-Za-z]:\\Users\\|file:\/\/\/|\.runtime[/\\]|(?:Bearer|sk-)[a-z0-9_-]{24,})/i.test(data))throw Error('Personal path or session material '+name);
     plan.set(name,data);
   }
-  add('Offline/Weave-Lab.html',offline);
+  add('Offline/Weave-3.0.html',offline);
   for(const [name,data] of Object.entries(shared))add('App/'+name,data);
   add('Quick start.html',local('guide.html'));
+  add('KERNEL.md',release('KERNEL.md'));
+  for(const file of ["certificates/naturality.json","certificates/naturality-end.json","certificates/ribbon.json","certificates/two-positive.json","certificates/assumed.json","certificates/countermodel.json","certificates/square.json","certificates/map.json","certificates/map-revised.json"])add(file,release(file));
   for(const name of ['host.cjs','data.cjs'])add('App/'+name,local(name));
-  for(const name of ['room.cjs','demo.cjs','advice.schema.json'])add('App/'+name,release(name));
+  for(const name of ['verify.cjs','room.cjs','canvas-link.cjs','demo.cjs','advice.schema.json'])add('App/'+name,release(name));
   const server=release('server.cjs').split('function openBrowser(url)')[0].replace(/const profile=process\.env\.WEAVE_TEST_PROFILE;[\s\S]*?function atomic\(/,
     "const runtime=require('./data.cjs');\nfunction atomic(").replace("const {spawn}=require('node:child_process');\n",'');
   assert.ok(!server.includes('WEAVE_TEST_PROFILE')&&!server.includes('function openBrowser(')&&server.includes("require('./data.cjs')"));
@@ -100,7 +102,7 @@ function packagedFiles(){
   for(const asset of listed)assert.ok(plan.has('App/'+asset),'Missing browser asset '+asset);
   return plan;
 }
-module.exports={ps,packagedFiles,verifyRuntime,archive,web,compiler,top,cache,pinned};
+module.exports={ps,zip,clearStage,packagedFiles,verifyRuntime,archive,web,compiler,top,cache,pinned};
 function buildLauncher(stage){
   const icon=path.join(cache,'Weave.ico');
   ps(`
@@ -207,5 +209,4 @@ function build(){
   fs.writeFileSync(path.join(dest,'SHA256SUMS.txt'),sums);
   clearStage(tmp,'portable-stage-');
 }
-module.exports.clearStage=clearStage;
 if(require.main===module)build();

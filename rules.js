@@ -2,6 +2,10 @@
 /* A small, conservative checker for local laws. 'derive' never reads positions.
    Extra drawing guards are separate from the categorical computation. */
 var Rules=((M,G)=>{
+  const verify=typeof module==='object'?require('./verification.js'):Verification;
+  const kernel=typeof module==='object'?require('./kernel.js'):Kernel;
+  const duals=typeof module==='object'?require('./duals.js'):Duals;
+  const ext=typeof module==='object'?require('./structures.js'):Structures;
   const block=typeof module==='object'?require('./block-law.js'):BlockLaw;
   const {node,wire,signature,ensure,label,portType,clone,same}=M;
   const incoming=(d,k,i)=>d.math.wires.find(w=>w.to[0]===k && w.to[1]===i);
@@ -9,6 +13,32 @@ var Rules=((M,G)=>{
   const unknown=reason=>({status:'unknown',reason});
   function derive(d){
     const m=d.math,edges=new Map();
+    if(m.initialRow||m.nodes.some(n=>n.pivot)){
+      try{
+        const {term,events}=verify.ordered(d),notation=[],code=[];
+        let front=term.inputs.map(k=>'1('+label(d,k)+')');
+        for(const event of events){
+          const n=node(d,event.id),{inputs,outputs,offset}=event;
+          event.term=n.kind==='box'?label(d,n.generator):n.sign===1?
+            'β('+inputs.map(k=>label(d,k)).join(', ')+')':'β⁻¹('+[...inputs].reverse().map(k=>label(d,k)).join(', ')+')';
+          const row=front.slice();row.splice(offset,inputs.length,event.term);
+          notation.push(row.length===1?row[0]:'('+row.join(' ⊗ ')+')');
+          front.splice(offset,inputs.length,...outputs.map(k=>'1('+label(d,k)+')'));
+          code.push([[offset,n.kind,n.kind==='box'?n.generator:n.sign,inputs,outputs]]);
+        }
+        const layers=events.map(e=>[e]);
+        if(m.initialRow){
+          const n=M.sources(d).length;
+          layers.splice(0,n,events.slice(0,n));
+          const initial=m.initialRow.map(id=>{
+            const k=node(d,id);return k.kind==='input'?'1('+label(d,k.object)+')':label(d,k.generator);
+          });
+          notation.splice(0,n,'('+initial.join(' ⊗ ')+')');
+        }
+        return {status:'derived',domain:term.inputs,codomain:term.outputs,steps:events,layers,
+          canonical:[term.inputs,code,term.outputs],expression:notation.reverse().join(' ∘ ')};
+      }catch(e){return unknown(e.message);}
+    }
     for(const w of m.wires){
       if(portType(d,'from',w.from)!==portType(d,'to',w.to))return unknown('The graph is ill-typed.');
       for(const side of ['from','to'])edges.set(M.portKey(side,w[side]),w);
@@ -18,10 +48,10 @@ var Rules=((M,G)=>{
     let front=m.inputs.map(k=>out(k,0));
     const pending=new Set(m.nodes.filter(n=>!M.boundary(n)));
     const sources=[...pending].filter(n=>!signature(d,n).inputs.length);
-    if(sources.length>1)return unknown('Several zero-input generators need more ordering information. Keep one state or sketch freely.');
+    if(sources.length>1)return unknown('Choose the initial row to order the states and scalars. This leaves all wires in place.');
     if(sources.length && front.length && !Number.isSafeInteger(sources[0].sourceAt))return unknown(signature(d,sources[0]).outputs.length?
       'Choose a gap for the zero-input state in Diagram check. Its position is independent of the drawn coordinates.':
-      'A scalar alongside other strands has no supported placement.');
+      'Choose the initial row to locate the scalar among the inputs.');
     const dom=m.inputs.map(k=>node(d,k).object),cod=m.outputs.map(k=>node(d,k).object);
     const layers=[],steps=[],canonical=[],notation=[];
     // A source consumes no wire. Its chosen gap in the initial domain is
@@ -71,6 +101,15 @@ var Rules=((M,G)=>{
   function sound(d) {
     const graph=derive(d);
     if(graph.status!=='derived')return graph;
+    const screen=verify.inspect(d);
+    if(!screen.valid)return unknown(screen.reason);
+    const shown={inputs:graph.domain,steps:graph.steps.map(s=>{
+      const n=node(d,s.id);
+      return n.kind==='box'?{at:s.offset,generator:n.generator}:{at:s.offset,sign:n.sign};
+    }),outputs:graph.codomain};
+    try{
+      if(!kernel.identical(kernel.signature(screen.signature),screen.term,shown))return unknown('Term and port graph disagree.');
+    }catch(error){return unknown(error.message);}
     const issue=G.inspect(d).issues[0];
     return issue?unknown('Resolve the drawing first. '+issue.message):graph;
   }
@@ -117,7 +156,7 @@ var Rules=((M,G)=>{
       all.push({id:`interchange:${a.id}:${b.id}`,rule:'interchange',label:'Exchange independent levels',ids:[a.id,b.id],
         reason:'Tensor functoriality. The two boxes act on disjoint, ordered blocks of strands, so their relative heights may be exchanged.'});
     }
-    all.push(...block.detect(d));
+    all.push(...block.detect(d),...duals.snakes(d),...ext.candidates(d));
     return all;
   }
   function slide(d,r){
@@ -192,6 +231,12 @@ var Rules=((M,G)=>{
     return [...affected];
   }
   function transform(d,r) {
+    if(r.component)return ext.replace(d,r,{sound});
+    if(r.rule==='snake'){
+      const out=duals.contract(d,r),check=sound(out);
+      ensure(check.status==='derived',check.reason);
+      return out;
+    }
     if(r.rule==='block-naturality')return block.apply(d,r,sound);
     const out=clone(d);
     let touched=[];
@@ -220,7 +265,7 @@ var Rules=((M,G)=>{
     const list=candidates(d,graph),results=[];
     for(const r of list){
       if(selection.length && !r.ids.some(k=>selection.includes(k)) && !d.math.wires.some(w=>selection.includes(w.id)&&r.ids.some(k=>[w.from[0],w.to[0]].includes(k))))continue;
-      try{const out=transform(d,r);results.push({...r,expression:derive(out).expression});}
+      try{const out=transform(d,r);verify.prove(d,out,r);results.push({...r,expression:derive(out).expression});}
       catch{/* A valid law can still lack space for a safe local drawing. */}
     }
     return results;
@@ -229,10 +274,29 @@ var Rules=((M,G)=>{
   function capture(d,keys=[]){return theory.capture(d,keys,{sound});}
   function matches(d,id,direction,selection=[]){return theory.find(d,id,direction,selection,{sound});}
   function apply(d,commands){
+    const result=execute(d,commands);
+    return result?.format==='weave/1'?M.finish(result,d):result;
+  }
+  function execute(d,commands){
     const list=Array.isArray(commands)?commands:[commands];
+    if(list.some(ext.handles)){
+      ensure(list.length===1,'Each change of structure or derived operation is a separate construction.');
+      return ext.change(d,list[0],{sound});
+    }
+    if(list.some(c=>c.type==='bend_wire')){
+      ensure(list.length===1,'Add one bend at a time.');
+      const plan=duals.plan(d,list[0]);
+      if(sound(d).status==='derived'){
+        const result=sound(plan.after);
+        ensure(result.status==='derived',result.reason);
+      }
+      return plan.after;
+    }
     if(list.some(theory.isCustom)){
       ensure(list.length===1,'Each user axiom or change of theory is a separate atomic operation.');
-      return theory.change(d,list[0],{sound});
+      const result=theory.change(d,list[0],{sound});
+      if(result.axiom)result.proof=verify.prove(d,result.document,result.axiom);
+      return result;
     }
     if(!list.some(c=>c.type==='rewrite')){
       if(!list.some(c=>c.type==='pull'))return M.apply(d,list);
@@ -253,23 +317,105 @@ var Rules=((M,G)=>{
     ensure(graph.status==='derived',graph.reason);
     const rule=candidates(d,graph).find(r=>r.id===list[0].id);
     ensure(rule,'No such checked rewrite applies at this revision');
-    return {document:transform(d,rule),checked:rule};
+    const document=transform(d,rule);
+    return {document,checked:rule,proof:verify.prove(d,document,rule)};
   }
-  function compare(a,b){
+  // Prefer a local law to a global decision. It gives a human a concrete
+  // move to replay and an agent the corresponding live occurrence IDs.
+  function decide(a,b){
     M.validate(a);M.validate(b);
     const lhs=sound(a),rhs=sound(b);
     if(lhs.status!=='derived'||rhs.status!=='derived')return unknown(lhs.reason||rhs.reason);
-    if(same(lhs.canonical,rhs.canonical))return {status:'equal',reason:'Same ordered typed layers up to independent levels and occurrence names.'};
-    for(const [d,graph,target,side] of [[a,lhs,rhs,'left'],[b,rhs,lhs,'right']]){
-      for(const r of candidates(d,graph)){
-        try{
-          const out=transform(d,r);
-          if(same(derive(out).canonical,target.canonical))return {status:'equal',reason:r.reason,witness:{side,id:r.id}};
-        }catch{}
+    if(!same(lhs.canonical,rhs.canonical)){
+      for(const [d,graph,target,side] of [[a,lhs,rhs,'left'],[b,rhs,lhs,'right']]){
+        for(const r of candidates(d,graph)){
+          try{
+            const out=transform(d,r);
+            if(!same(derive(out).canonical,target.canonical))continue;
+            const proof=side==='left'?verify.prove(a,b,r):verify.reverse(verify.prove(b,a,r));
+            return {status:'equal',scope:'free',reason:r.reason,witness:{side,id:r.id},proof};
+          }catch{/* An uncheckable candidate carries no authority. */}
+        }
       }
     }
-    return unknown('No equality established by ordered layers or a single supported local law.');
+    return verify.compare(a,b);
   }
-  return {derive,sound,find,apply,compare,capture,matches};
+  // Compatibility for callers asking only whether a witness exists.
+  function compare(a,b){
+    const v=decide(a,b);
+    return v.status==='disproved'?unknown('No free equality. Use decide for a separating witness.'):v;
+  }
+  // The "current theory" question is intentionally distinct from a free
+  // comparison. Look for one literal axiom instance or a small scalar witness.
+  // Exhaustion means unknown. All successful outputs are rechecked by K.
+  function inTheory(a,b,active=b){
+    try{
+      M.validate(a);M.validate(b);M.validate(active);
+      for(const d of [a,b]){const check=sound(d);ensure(check.status==='derived',check.reason);}
+      const first=verify.read(a),last=verify.read(b),sig=verify.signature(active.math);
+      ensure(verify.compatible(first.signature,sig)&&verify.compatible(last.signature,sig),'Use drawings with matching signatures and structures.');
+      const start=first.term,end=last.term;
+      ensure(same(start.inputs,end.inputs)&&same(start.outputs,end.outputs),'The two sides must have identical ordered boundaries.');
+      const rules=theory.theory(active).rules,assumptions=rules.map(verify.assumption);
+      const free=decide(a,b);
+      if(free.status==='equal'||!rules.length)return free;
+      function adopt(d){
+        const board=clone(d);board.theory=clone(theory.theory(active));
+        board.math.objects=clone(active.math.objects);board.math.generators=clone(active.math.generators);
+        board.geometry.labels=clone(active.geometry.labels);
+        return M.validate(board);
+      }
+      const left=adopt(a),right=adopt(b);
+      let remaining=128;
+      for(const ax of rules.slice(0,32))for(const direction of ['forward','reverse']){
+        if(!remaining)break;
+        try{
+          for(const match of matches(left,ax.id,direction).slice(0,remaining)){
+            remaining--;
+            try{
+              const proof=verify.prove(left,right,match);
+              return {status:'equal',scope:'conditional',proof,reason:'By user axiom “'+ax.name+'” ('+direction+').'};
+            }catch{/* Another occurrence may have the desired endpoints. */}
+          }
+        }catch{/* Unsupported local cut. */}
+      }
+      // Search is a heuristic outside the kernel. Every accepted valuation
+      // must account for every rule, even if the rule uses unrelated boxes.
+      const env=kernel.signature(sig),ordinary=sig.generators.filter(g=>!g.op&&!g.bend);
+      const vars=new Set();
+      const product=t=>t.steps.flatMap(step=>{
+        let g=env.gens.get(step.generator);
+        while(g?.op?.of)g=env.gens.get(g.op.of);
+        if(!g||g.bend||g.op)return [];
+        vars.add(g.id);return [g.id];
+      });
+      const u=product(start),v=product(end);
+      if(same([...u].sort(),[...v].sort()))return unknown('No exact axiom instance was found. Commuting scalar models cannot distinguish these terms.');
+      const equations=assumptions.map(a=>[product(a.left),product(a.right)]);
+      const cost=1+u.length+v.length+equations.reduce((n,[a,b])=>n+a.length+b.length,0);
+      const names=[...vars];
+      let budget=Math.min(4000,Math.floor(350000/cost));
+      function* candidates(){
+        for(const p of [3,2,5,7,11]){
+          for(const id of names)for(const n of new Set([p-1,0,2%p]))yield [p,new Map([[id,n]])];
+          if(names.length>1&&names.length<=6)for(let j=0;j<Math.min(3**names.length,320);j++){
+            const values=new Map(names.map((id,i)=>[id,[1,0,p-1][Math.floor(j/3**i)%3]]));
+            yield [p,values];
+          }
+        }
+      }
+      for(const [prime,assignment] of candidates()){
+        if(budget--<=0)break;
+        const value=id=>assignment.get(id)??1;
+        const evalWord=xs=>xs.reduce((z,x)=>z*value(x)%prime,1);
+        if(evalWord(u)===evalWord(v)||equations.some(([a,b])=>evalWord(a)!==evalWord(b)))continue;
+        const values=ordinary.map(({id})=>({id,value:value(id)}));
+        const proof={format:kernel.model,signature:sig,start,end,assumptions,prime,values},verified=kernel.check(proof);
+        if(verified.valid)return {...verified,proof};
+      }
+      return unknown('No matching step or separating scalar model was found within the small search budget. Equality remains open.');
+    }catch(e){return unknown(e.message);}
+  }
+  return {derive,sound,find,apply,compare,decide,inTheory,capture,matches};
 })(typeof module==='object'?require('./model.js'):Model,typeof module==='object'?require('./geometry.js'):Geometry);
 if(typeof module==='object')module.exports=Rules;

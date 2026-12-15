@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {pathToFileURL}=require('node:url');
 const {runDir,startBrowser,delay,root}=require('../tests/browser.cjs');
 const {sha}=require('./render.cjs');
-const source=path.join(root,'dist','Weave-Lab.html');
+const source=path.join(root,'dist','Weave-3.0.html');
 const fileURL=file=>pathToFileURL(file).href;
 async function openOffline(file,width=1430,height=920){
   const b=await startBrowser(fileURL(file),width,height);
@@ -47,7 +47,7 @@ async function check(){
   const downloads=path.join(work,'Only this file');fs.mkdirSync(downloads);
   const recipient=path.join(work,'Recipient');fs.mkdirSync(recipient);
   const third=path.join(work,'Third');fs.mkdirSync(third);
-  const isolated=path.join(downloads,'Weave – ε 2.10.html');
+  const isolated=path.join(downloads,'Weave – ε 3.0.html');
   fs.copyFileSync(source,isolated);
   const cleanHash=sha(fs.readFileSync(source));
   let a,b,c;

@@ -20,8 +20,48 @@ var Geometry = ((M) => {
       return offset?{x:p.x+offset[0],y:p.y+offset[1]}:p;
     });
   }
-  const points=(d,w)=>knots(port(d,'from',w.from),port(d,'to',w.to),d.geometry.wires[w.id].bends);
-  const strand=(d,n,i)=>knots(port(d,'to',[n.id,i]),port(d,'from',[n.id,1-i]));
+  // Shared x/y slopes at crossing seams. A monotone harmonic mean avoids
+  // overshooting a lane. The renderer and the geometric screen use the same
+  // cubics, while hand-shaped wires keep the exact stored material samples.
+  function seam(d,side,p){
+    const n=node(d,p[0]);
+    if(n.kind!=='braid')return 0;
+    const w=d.math.wires.find(w=>M.same(w[side],p));
+    if(!w)return 0;
+    const a=port(d,'from',w.from),b=port(d,'to',w.to);
+    if(b.y<=a.y)return 0;
+    const box=d.geometry.nodes[n.id],j=side==='to'?p[1]:1-p[1];
+    const v=(j?-1:1)*box.width/box.height;
+    const bends=d.geometry.wires[w.id].bends;
+    if(bends.length){
+      const ps=knots(a,b,bends),start=side==='from';
+      const l=start?a:ps[N-3],r=start?ps[3]:b;
+      if(r.y<=l.y)return 0;
+      const u=(r.x-l.x)/(r.y-l.y);
+      return u*v>0?Math.sign(v)*Math.min(1.85*Math.abs(v),Math.abs(u)):0;
+    }
+    const u=(b.x-a.x)/(b.y-a.y);
+    return u*v>0?2*u*v/(u+v):0;
+  }
+  function arc(a,b,first,last){
+    const ps=knots(a,b),h=b.y-a.y,dx=h*first,dy=h*last;
+    if(first||last)ps.forEach((p,i)=>{
+      const t=i/N;p.x+=t*(1-t)*((1-t)*dx-t*dy);
+    });
+    Object.defineProperty(ps,'cubic',{value:[{x:a.x+dx/3,y:a.y+h/3},{x:b.x-dy/3,y:b.y-h/3}]});
+    return ps;
+  }
+  function points(d,w){
+    const a=port(d,'from',w.from),b=port(d,'to',w.to),bends=d.geometry.wires[w.id].bends;
+    const first=seam(d,'from',w.from),last=seam(d,'to',w.to);
+    if(!bends.length)return arc(a,b,first,last);
+    const ps=knots(a,b,bends);
+    Object.defineProperty(ps,'seams',{value:[first,last]});return ps;
+  }
+  function strand(d,n,i){
+    const a=[n.id,i],b=[n.id,1-i];
+    return arc(port(d,'to',a),port(d,'from',b),seam(d,'to',a),seam(d,'from',b));
+  }
   function offsets(ps) {
     return ps.slice(1,-1).map((p,i)=>{
       const a=base(ps[0],ps[N],(i+1)/N);
@@ -41,13 +81,35 @@ var Geometry = ((M) => {
     if(u*v<=0)return 0;
     return Math.sign(u)*Math.min(Math.abs((u+v)/2),1.5*Math.abs(u),1.5*Math.abs(v));
   }
+  // Fit a short chain of cubic arcs to the stored material samples. Keep
+  // end tangents vertical at ports and never smooth away a y extremum.
   function path(ps) {
-    let s='M'+xy(ps[0]);
-    for(let i=1;i<ps.length;i++){
-      const a=ps[i-2]??ps[0],b=ps[i-1],c=ps[i],d=ps[i+1]??c;
-      s+=`C${round(b.x+(c.x-a.x)/6)} ${round(b.y+ySlope(a,b,c)/3)} ${round(c.x-(d.x-b.x)/6)} ${round(c.y-ySlope(b,c,d)/3)} ${xy(c)}`;
+    if(ps.cubic)return 'M'+xy(ps[0])+'C'+xy(ps.cubic[0])+' '+xy(ps.cubic[1])+' '+xy(ps.at(-1));
+    if(ps.length<3)return simple(ps[0],ps.at(-1));
+    const last=ps.length-1;
+    let result='M'+xy(ps[0]);
+    function tangent(i,length,delta){
+      const a=ps[i-1]||ps[i],p=ps[i],b=ps[i+1]||ps[i];
+      const vertical=i===0?b.y-p.y:i===last?p.y-a.y:ySlope(a,p,b);
+      const y=vertical*delta>0?Math.sign(delta)*Math.min(Math.abs(vertical)*length/3,Math.abs(delta)*.5):0;
+      return {x:i===0||i===last?y*(ps.seams?.[i?1:0]||0):(b.x-a.x)*length/6,y};
     }
-    return s;
+    function fit(lo,hi){
+      const a=ps[lo],b=ps[hi],n=hi-lo,dy=b.y-a.y,u=tangent(lo,n,dy),v=tangent(hi,n,dy);
+      const c={x:a.x+u.x,y:a.y+u.y},d={x:b.x-v.x,y:b.y-v.y};
+      let max=.35,split=-1;
+      for(let i=lo+1;i<hi;i++){
+        if((ps[i].y-ps[i-1].y)*(ps[i+1].y-ps[i].y)<0){split=i;break;}
+        const t=(i-lo)/n,s=1-t;
+        const coord=k=>s*s*s*a[k]+3*s*s*t*c[k]+3*s*t*t*d[k]+t*t*t*b[k];
+        const err=Math.hypot(coord('x')-ps[i].x,coord('y')-ps[i].y);
+        if(err>max){max=err;split=i;}
+      }
+      if(split!==-1){fit(lo,split);fit(split,hi);return;}
+      result+='C'+xy(c)+' '+xy(d)+' '+xy(b);
+    }
+    fit(0,last);
+    return result;
   }
   function simple(a,b) {
     return `M${xy(a)}C${round(a.x)} ${round(mix(a.y,b.y,1/3))} ${round(b.x)} ${round(mix(a.y,b.y,2/3))} ${xy(b)}`;
@@ -175,7 +237,7 @@ var Geometry = ((M) => {
     }
     for(const s of strands)s.extent=extent(s.ps);
     const inner=m.nodes.filter(n=>!boundary(n));
-    const ymax=Math.max(...m.inputs.map(k=>g.nodes[k].y)),ymin=Math.min(...m.outputs.map(k=>g.nodes[k].y));
+    const ymax=Math.max(...m.inputs.filter(k=>!g.nodes[k].tip).map(k=>g.nodes[k].y)),ymin=Math.min(...m.outputs.filter(k=>!g.nodes[k].tip).map(k=>g.nodes[k].y));
     if(ymax>=ymin || inner.some(n=>{const r=rect(g.nodes[n.id]);return r.top<=ymax || r.bottom>=ymin;}))
       issue('boundary','Keep inputs above and outputs below the calculation',[...m.inputs,...m.outputs]);
     for(let i=0;i<inner.length;i++){
@@ -205,11 +267,11 @@ var Geometry = ((M) => {
     return {status,issues,hits,badWires,open};
   }
   // Promote two crossing segments only on explicit request. Retain exterior bends.
-  function promote(d,h,sign) {
+  function promote(d,h,sign,maxRadius=52) {
     ensure(h?.convertible,'Separate these strands first, then insert a crossing');
     const wa=M.wire(d,h.a),wb=M.wire(d,h.b),p=points(d,wa),q=points(d,wb);
     ensure([p,q].every(ps=>ps.every((s,i)=>!i||s.y>ps[i-1].y)),'Make the two strands descend first');
-    const half=Math.min(60,...[p,q].flatMap(ps=>[(h.y-ps[0].y)*0.76,(ps[N].y-h.y)*0.76]));
+    const half=Math.min(maxRadius,...[p,q].flatMap(ps=>[(h.y-ps[0].y)*0.76,(ps[N].y-h.y)*0.76]));
     ensure(half>=13,'Move this intersection further from its endpoints');
     function atY(ps,y){
       const i=ps.findIndex(p=>p.y>=y);
@@ -220,7 +282,7 @@ var Geometry = ((M) => {
       return {w,ps,top,bot,x:sample(ps,top).x,end:sample(ps,bot).x};
     }).sort((a,b)=>a.x-b.x);
     ensure(a[0].end>a[1].end,'These strands do not exchange places cleanly');
-    const width=clamp(((a[1].x-a[0].x)+(a[0].end-a[1].end))/2,38,170),k=M.id('beta');
+    const width=clamp(((a[1].x-a[0].x)+(a[0].end-a[1].end))/2,33,158),k=M.id('beta');
     const commands=[{type:'remove',ids:[wa.id,wb.id]},
       {type:'add',kind:'braid',id:k,x:h.x,y:h.y,width,height:2*half,sign,types:a.map(({w})=>portType(d,'from',w.from))}];
     a.forEach(({w,ps,top,bot},i)=>{

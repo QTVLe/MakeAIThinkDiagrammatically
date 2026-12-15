@@ -1,6 +1,15 @@
 'use strict';
 const M=require('./model.js'),G=require('./geometry.js'),J=require('./journal.js');
 const {ensure,clone}=M;
+const Verify=require('./verification.js'),Kernel=require('./kernel.js'),Recording=require('./recording.js');
+function verification(d,event,detail=false){
+  const report=Verify.inspect(d),issue=G.inspect(d).issues[0];
+  const last=event?.proof&&Verify.against(event.proof,d);
+  return {kernel:Kernel.version,typed:report.valid,drawing:issue?'attention':'clear',
+    ...(report.valid?{category:report.category,operations:report.operations,...(detail?{signature:report.signature,term:report.term}:{})}:{reason:report.reason}),
+    ...(issue?{drawingIssue:issue.message}:{}),
+    ...(last?.valid&&last.current&&!issue?{step:{scope:last.scope,assumptions:last.assumptions,trace:last.trace}}:{})};
+}
 const Rules=require('./rules.js'),Theory=require('./theory.js');
 // get_diagram keeps v1's derived expression under "theory". A full saved
 // drawing has optional user definitions in that slot. Never confuse the two.
@@ -26,7 +35,7 @@ function plainReport(d){
 }
 function historySummary(s){
   return s.events.map(e=>{
-    const {before,after,...rest}=e;
+    const {before,after,proof,...rest}=e;
     const witness=Theory.assumption(e,s.doc);
     if(witness){
       rest.assumptionStatus=witness.status;
@@ -114,7 +123,7 @@ class Room {
     if(actor==='human'){this.agent.ids=[];this.agent.cursor=null;this.agent.message='';}
     const {before,after,...info}=event;
     this.emit({type:'change',doc:this.doc,request,client,event:info,past:{length:next.past.length},future:{length:next.future.length},...this.roomInfo()});
-    return {revision:this.revision,applied:true,event:info};
+    return {revision:this.revision,applied:true,event:info,verification:verification(this.doc,event)};
   }
   highlight(a) {
     this.checkRevision(a.revision);this.available('ai');
@@ -136,8 +145,8 @@ class Room {
     ensure(!action.commands?.some(c=>c.type==='load'),'Only the human may replace the entire drawing');
     const message=cleanText(a.message);
     const target=action.type==='undo'?this.s.past.at(-1)?.before:action.type==='redo'?this.s.future.at(-1)?.after:null;
-    const changesAssumptions=action.commands?.some(c=>c.type==='define_rule') ||
-      (target && !M.same(target.theory,this.doc.theory));
+    const changesAssumptions=action.commands?.some(c=>c.type==='define_rule'||c.type==='set_structures') ||
+      (target && (!M.same(target.theory,this.doc.theory)||!M.same(target.math.structure,this.doc.math.structure)));
     if(!changesAssumptions && a.mode==='direct' && this.access==='direct'){
       this.agent.message=message;
       return this.dispatch(action,'ai');
@@ -149,9 +158,9 @@ class Room {
     const definition=action.commands?.find(c=>c.type==='define_rule')?.rule;
     const label=definition?'New user axiom · '+definition.name:e.label;
     const reason=definition?'This adds an assumption to your theory. Check both sides of the equation before accepting.':e.reason;
-    this.preview={id:M.id('proposal'),revision:this.revision,doc:draft.doc,label,kind:e.kind,reason,message,action,definition,axiom:e.axiom,changesAssumptions:!!changesAssumptions};
+    this.preview={id:M.id('proposal'),revision:this.revision,doc:draft.doc,label,kind:e.kind,reason,message,action,definition,proof:e.proof,axiom:e.axiom,changesAssumptions:!!changesAssumptions};
     this.signal();
-    return {revision:this.revision,preview:this.preview.id,status:'awaiting human approval',kind:e.kind,label,report:plainReport(draft.doc)};
+    return {revision:this.revision,preview:this.preview.id,status:'awaiting human approval',kind:e.kind,label,report:plainReport(draft.doc),verification:verification(draft.doc,e),proof:e.proof};
   }
   decide(a) {
     this.checkRevision(a.revision);
@@ -191,7 +200,7 @@ class Room {
       const commands=raw.rewrite?[{type:'rewrite',id:raw.rewrite}]:raw.commands;
       const action=normalizeAction({type:'edit',commands},work.revision);
       ensure(!commands.some(c=>c.type==='load'),'Only the human may replace a drawing');
-      ensure(!commands.some(c=>Theory.isCustom(c)&&c.type!=='apply_rule'),'A demonstration cannot change the user theory.');
+      ensure(!commands.some(c=>c.type==='set_structures'||Theory.isCustom(c)&&c.type!=='apply_rule'),'A demonstration cannot change the user theory.');
       const before=work.doc;
       const duration=raw.duration??(raw.rewrite?1100:500),pause=raw.pause??650;
       ensure(Number.isInteger(duration)&&duration>=100&&duration<=6000,'Duration must be 100–6000 ms');
@@ -218,7 +227,7 @@ class Room {
         if(!b||!v||b.x===v.x&&b.y===v.y)return [];
         return [{id,x:v.x,y:v.y}];
       });
-      return {action,ids,cursor,destinations,duration,pause,message:cleanText(raw.message)||event.reason||event.label,kind:event.kind,axiom:event.axiom};
+      return {action,ids,cursor,destinations,duration,pause,message:cleanText(raw.message)||event.reason||event.label,kind:event.kind,axiom:event.axiom,proof:event.proof};
     });
     if(a.mode==='direct' && this.access==='direct')return this.startSequence(steps,'ai');
     const label=`Demonstration · ${steps.length} step${steps.length>1?'s':''}`;
@@ -284,11 +293,32 @@ class Room {
     if(!this.agent.active){this.agent.active=true;this.signal();}
     const head={roomId:this.roomId,revision:this.revision,access:this.access,humanGesture:this.busy};
     switch(a.op){
-      case 'get_diagram':return {...head,format:this.doc.format,theory:Rules.derive(this.doc),userTheory:Theory.theory(this.doc),title:this.doc.title,math:this.doc.math,labels:this.doc.geometry.labels,report:plainReport(this.doc),selection:this.human.ids,
+      case 'get_verification':{
+        if(a.revision!==undefined)this.checkRevision(a.revision);
+        const proposal=this.preview;
+        return {...head,...verification(this.doc,this.s.events.at(-1),true),selection:this.human.ids,
+          proposal:proposal?{id:proposal.id,kind:proposal.kind,revision:proposal.revision,
+            verification:verification(proposal.doc,proposal,true),proof:proposal.proof,
+            steps:proposal.steps?.map(x=>({kind:x.kind,proof:x.proof}))}:null};
+      }
+      case 'get_proof':{
+        this.checkRevision(a.revision);
+        ensure(a.fromRevision===undefined||Number.isSafeInteger(a.fromRevision)&&a.fromRevision>=0&&a.fromRevision<this.revision,'Invalid starting revision.');
+        const chain=Recording.chain(this.s.events,this.doc,a.fromRevision);
+        ensure(chain.to===this.revision&&chain.audit.current&&!G.inspect(this.doc).issues.length,'This proof is not current.');
+        return {...head,...chain};
+      }
+      case 'check_proof':{
+        this.checkRevision(a.revision);
+        const audit=Verify.against(a.proof,this.doc);
+        const clear=!G.inspect(this.doc).issues.length;
+        return {...head,audit,appliesToDrawing:!!audit.current&&clear,drawingClear:clear};
+      }
+      case 'get_diagram':return {...head,verification:verification(this.doc,this.s.events.at(-1)),format:this.doc.format,theory:Rules.derive(this.doc),userTheory:Theory.theory(this.doc),title:this.doc.title,math:this.doc.math,labels:this.doc.geometry.labels,report:plainReport(this.doc),selection:this.human.ids,
         ...(a.geometry?{geometry:this.doc.geometry,document:this.doc}:{}),preview:this.preview?.id??null,sequence:this.roomInfo().run};
       case 'get_selection':return {...head,...this.human,agent:this.agent};
       case 'get_geometry':return {...head,geometry:this.doc.geometry,ports:this.doc.math.nodes.flatMap(n=>M.ports(this.doc,n).map(p=>({...p,...G.port(this.doc,p.side,p.p)})))};
-      case 'get_theory':return {...head,userTheory:Theory.theory(this.doc),comparison:'Free theory only. User axioms are explicit assumptions.',category:'Free strict braided monoidal category',flow:'Top to bottom. Positive = left input over right. Negative on X,Y is inverse beta(Y,X).',objects:this.doc.math.objects,generators:this.doc.math.generators,labels:this.doc.geometry.labels};
+      case 'get_theory':return {...head,userTheory:Theory.theory(this.doc),comparison:'compare_diagrams uses the structural laws alone. compare_in_theory also checks current user axioms.',structure:this.doc.math.structure||Kernel.defaults,category:'Free strict '+Kernel.describe(Kernel.signature(Verify.signature(this.doc.math)))+' monoidal category',flow:'Top to bottom. Positive = left input over right. Negative on X,Y is inverse beta(Y,X).',objects:this.doc.math.objects,generators:this.doc.math.generators,labels:this.doc.geometry.labels};
       case 'get_history':return {...head,events:historySummary(this.s).slice(-Math.max(1,Math.min(180,Number(a.limit)||20)))};
       case 'animate_transformation':return this.plan(a);
       case 'stop_animation':this.checkRevision(a.revision);return this.stop();
@@ -297,7 +327,14 @@ class Room {
       case 'find_rule_matches':return {...head,ruleId:a.ruleId,direction:a.direction,provenance:'user axiom',matches:Rules.matches(this.doc,a.ruleId,a.direction,this.select(a.ids??[]))};
       case 'apply_rule':return this.propose({...a,action:{type:'edit',commands:[axiomCommand(a)]}});
       case 'define_rule':return this.propose({...a,mode:'preview',action:{type:'edit',commands:[{type:'define_rule',rule:a.rule}]}});
-      case 'compare_diagrams':return {...head,scope:'free braided theory',...Rules.compare(comparable(a.source||this.doc),comparable(a.target))};
+      case 'compare_in_theory':{
+        this.checkRevision(a.revision);
+        return {...head,...Rules.inTheory(comparable(a.source||this.doc),comparable(a.target),this.doc)};
+      }
+      case 'compare_diagrams':{
+        if(a.revision!==undefined)this.checkRevision(a.revision);
+        return {...head,...Rules.decide(comparable(a.source||this.doc),comparable(a.target)),scope:'free '+Kernel.describe(Kernel.signature(Verify.signature((a.source||this.doc).math)))+' theory'};
+      }
       case 'apply_rewrite':return this.propose({...a,action:{type:'edit',commands:[{type:'rewrite',id:a.id}]}});
       case 'highlight_elements':return this.highlight(a);
       case 'edit_diagram':

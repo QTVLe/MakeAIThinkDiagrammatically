@@ -34,18 +34,18 @@ async function run(){
     assert.equal(await ev('report.status'),'Well typed');
     assert.equal((await state()).math.wires.length,2);assert.equal(await ev('s.events.at(-1).label'),'Insert morphism on a wire');
     await key('z',2);assert.deepEqual(await state(),bent);
-    await drag(palette,target,1);assert.equal((await state()).math.wires.length,1);
-    assert.equal(await ev('report.open.length'),2);await key('z',2);
+    await drag(palette,target,1);assert.equal((await state()).math.wires.length,3);
+    assert.equal(await ev('report.open.length'),0);await key('z',2);
     await click(target);await click('[data-act=insertPicker]');await click('[data-act=splice]');await commit();
     assert.equal(await ev('report.status'),'Well typed');
     console.log('PASS Keyboard finder and placement, free bend, drag insertion, Alt bypass, exact undo and explicit insertion preview');
     await fresh();
     const a=await placeAt(-24,-86),z=await placeAt(19,86);
     await click(pin(a,'from'));await waitFor('connector?.side==="from"');
-    await click(pin(z,'to'));await waitFor('s.doc.math.wires.length===1');
-    assert.deepEqual((await state()).math.wires[0].from,[a,0]);
+    await click(pin(z,'to'));await waitFor('s.doc.math.wires.length===3');
+    assert.deepEqual((await state()).math.wires.find(w=>w.to[0]===z).from,[a,0]);
     await click('#status');await delay(210);await screenshot('port-check');
-    await tap('[data-act=completePorts]');assert.equal(await ev('report.open.length'),2);await screenshot('complete-ports');await commit();
+    assert.equal(await ev('report.open.length'),0);await screenshot('complete-ports');
     assert.equal(await ev('report.status'),'Well typed');assert.equal((await state()).math.inputs.length,1);
     const untidy=await state();await tap('[data-act=tidy]');await commit();const tidy=await state();
     assert.deepEqual(tidy.math,untidy.math);assert.equal(tidy.geometry.nodes[a].x,tidy.geometry.nodes[z].x);
@@ -70,11 +70,11 @@ async function run(){
     for(const y of [-102,102]){
       await touch('#showPalette');await touch(palette);await touch(world(0,y));
     }
-    const mobile=(await state()).math.nodes;assert.equal(mobile.length,2);
+    const mobile=(await state()).math.nodes.filter(n=>n.kind==='box');assert.equal(mobile.length,2);
     await touch(pin(mobile[0].id,'from'));await touch(pin(mobile[1].id,'to'));
-    assert.equal((await state()).math.wires.length,1);
+    assert.equal((await state()).math.wires.length,3);
     await touch('#status');await delay(180);await screenshot('mobile-repairs');
-    await touch('[data-act=completePorts]');await waitFor('dialog.open');await tap('dialog [type=submit]');
+    assert.equal(await ev('report.open.length'),0);
     await waitFor('report.status==="Well typed"');await touch('#theory');await delay(220);
     await touch('[data-act=newRule]');await screenshot('mobile-capture');
     const facts=await ev(`(()=>{const f=s=>document.querySelector(s).getBoundingClientRect(),d=f('#drawer'),c=f('#canvas');
@@ -84,7 +84,7 @@ async function run(){
     assert.equal(await ev('selected.length'),2);
     await tap('[data-side=left]');assert.equal(await ev('theoremUI.draft.left.steps.length'),2);
     assert.deepEqual(b.errors,[]);
-    console.log('PASS 390 px touch placement, two taps to connect, repair preview, split canvas, multiselect and rule-side capture');
+    console.log('PASS 390 px touch placement, two taps to connect, closed ports, split canvas, multiselect and rule-side capture');
   }catch(e){
     console.error(e.stack?.slice(0,620),b.errors);
     console.error(await ev(`({rev:s.revision,selected,drawer,connector,placing,issues:report.issues,modal:dialog.open&&dialog.innerText.slice(-300),message:$('#message').textContent})`));

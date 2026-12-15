@@ -2,6 +2,8 @@
 
 Double-click **Launch Weave.cmd** and keep the local console open. The shared URL is [127.0.0.1:43127](http://127.0.0.1:43127/). Open **AI** to choose **Preview first**, **Allow direct edits**, or **Pause agent edits**. The last setting still allows reads. The session starts in preview mode after every server restart. Standalone index.html has independent browser storage. Use **Save** and **Open JSON file** to move between the two.
 
+In the full Windows ZIP open **Weave.exe → Copy MCP setup**. The portable edition uses its bundled runtime and a separate profile on port 43128. The single-file and tablet editors do not expose a command server. Move a saved JSON drawing into the full edition to work with an external agent.
+
 ## Ask the installed Codex CLI from Weave
 
 1. Launch Weave. Choose **Naturality** from the title menu. Click *f* and Shift-click *g*. In **AI** keep **Preview first**. Choose **Ask Codex**.
@@ -10,11 +12,17 @@ Double-click **Launch Weave.cmd** and keep the local console open. The shared UR
 4. Choose **Review advice**. Read the model’s note and the separate mathematical justification computed by Weave. **Play preview** animates the right side. Esc interrupts it. A note without an eligible move has no Apply button.
 5. **Apply move** issues the normal checked human edit. Ctrl+Z restores the earlier drawing. Changing the drawing, changing the selection, a conflicting proposal, or a server restart invalidates the request. **Dismiss** clears it.
 
+### Include the picture for one request
+
+The default is structured data only. For a picture, enable **AI → Share diagram images** in the same connected tab and keep agent access unpaused. This permits trusted connected MCP clients to request images. Choose **Ask Codex**, tick **Also send one diagram image** in that request and use **Ask with image**. The checkbox starts clear every time.
+
+A separate one-time credential can then read **get_verification** and one **get_canvas** result for the committed, fitted drawing. The PNG contains labels, highlights and selection. The tool also returns the checked term and diagnostics. It cannot request a desktop screenshot, an alternate viewport, an unapplied proposal or a second picture. Disabling image sharing expires a pending visual request. Review the advice first if you want to use it. Data already transmitted cannot be recalled. Disable image sharing afterward if no longer needed.
+
 ### Scope and lifetime
 
 Only the authenticated same-origin canvas can prepare and confirm a request. Preparation creates a single-use confirmation for this tab, room, revision and selection, valid for two minutes. Confirmation starts the fixed helper with a fixed prompt. The caller cannot choose a command, model prompt, path or endpoint. The local room runs one consultation at a time. A login check happens off the drawing thread.
 
-A temporary credential under the active project profile authorizes only `get_diagram` without wire geometry, `get_selection` without cursors or other agent messages, and `find_rewrites` for the approved selection. The stdio adapter cannot fall back to normal agent credentials. The server checks each read, compares completed tool events with the reads it saw, and destroys the credential on exit, expiry, failure or cancellation. Advice stays in this tab and server memory for up to 15 minutes after completion. No advice file is required. Closing the tab requests dismissal.
+By default a temporary credential under the active project profile authorizes only `get_diagram` without wire geometry, `get_selection` without cursors or other agent messages, and `find_rewrites` for the approved selection. The stdio adapter cannot fall back to normal agent credentials. The server checks each read, compares completed tool events with the reads it saw, and destroys the credential on exit, expiry, failure or cancellation. Advice stays in this tab and server memory for up to 15 minutes after completion. No advice file is required. Closing the tab requests dismissal.
 
 The client returns a [data-only note](FORMAT.md), never a diagram command. The server and browser check the suggestion independently. Clicking Apply sends a human edit bound to the exact reviewed move and the original revision. General agent access settings never expand the inbox credential.
 
@@ -59,6 +67,26 @@ Configure a local stdio server using Node.js 22 or newer. Replace the placeholde
 
 The bridge implements [newline-delimited stdio JSON-RPC](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) with initialization, ping, tools/list and tools/call. Schemas are discoverable in tools/list. It speaks only to the local room. No existing client configuration is changed.
 
+## Inspect a revision and a proposed change
+
+Use the same revision for all reads that accept it. On stale or busy replies, wait for the human gesture to finish and start again with the live state.
+
+| Tool | Input and result |
+| --- | --- |
+| `get_diagram` | Get the room ID, revision, human selection, drawing warnings and verification summary. `geometry:true` adds positions and the full portable `document`. |
+| `get_verification` | Optional `revision`. Returns the reconstructed signature and term when typed, the drawing status, the last checked step when present and separate pending proposal evidence. A typed frontier alone makes no equality claim. |
+| `get_canvas` | Required `revision`. Optional `framing` is `fit` or `viewport`. Supply the pending ID as `proposal` to render that preview. Returns an MCP PNG image and structured frame, selection, highlights, term and drawing diagnostics. |
+| `get_proof` | Required `revision` and optional `fromRevision` just before the first step. Returns the continuous checked calculation ending at the requested current drawing. Construction breaks a chain. |
+| `check_proof` | `revision` and a `proof` object. Check `audit.valid`, `audit.status`, `audit.scope`, `audit.changed`, `audit.current` and `appliesToDrawing`. Rejected or historical evidence never authorizes a write. |
+| `compare_diagrams` | A full `target` drawing, optional `source` and recommended `revision`. Uses structural laws. The default source is the current board. |
+| `compare_in_theory` | Same documents and a required `revision`. Checks against the current room’s typed presentation. A user-axiom proof is conditional. A finite counterexample must satisfy every current equation. |
+
+**Image consent.** Ask the human to choose **AI → Share diagram images** in one connected tab. The browser renders the diagram layer for that request. Surrounding UI, unrelated tabs and the desktop are excluded. Images stay out of the event log. Close the sharing tab or switch off sharing to revoke. The receiver may retain images or forward them to a provider. The read-only inbox has an additional, per-request opt-in for one fitted image.
+
+For example, in a fresh Naturality room at r0, read `get_selection`, `get_verification({"revision":0})` and, if enabled, `get_canvas({"revision":0})`. Call `find_rewrites` with `ids:["F","G"]`. Preview the exact returned slide via `apply_rewrite`. Read `get_verification` again at r0 and supply the returned preview ID to `get_canvas`. Only after the user accepts it should the live term change. Expect r1 and request `get_proof({"revision":1,"fromRevision":0})`. A second write against r0 must fail.
+
+**Reproducing the tests.** `node tests/canvas.cjs`, `node tests/models.cjs` and `node tests/vision.cjs` use a scripted MCP client with a disposable browser. The separate Windows command `node tests/codex-live.cjs --use-existing-account-once` explicitly opts into one real recommendation using the installed client's account allowance, restricted to a fresh built-in Naturality example. Its browser driver exercises the consent, preview, Apply, stale rejection and Undo controls. Only the advice comes from the model. Add `--with-image` only to test one approved sample PNG and its corresponding typed term with that client. Both account modes use a temporary test profile. The ordinary regression suite never runs this account test.
+
 ## Tool protocol
 
 1. Read **get_diagram** with optional `{"geometry":true}`. It reports the current revision, graph, selection, access, drawing issues, gesture flag and pending proposal. Read **get_theory**, **get_selection**, **get_geometry** for typed ports, coordinates and cursor, and **get_history** with optional limit.
@@ -85,12 +113,20 @@ Commands in one list are applied atomically. IDs must be unique across the docum
 | generator | id, label, inputs and outputs as ordered object ID lists, including [] |
 | add | id, kind, center x and y. A box needs generator. A braid needs two types in input order and sign 1 or -1. An input or output needs object and optionally insertion index. |
 | connect | id, from [node ID, output index], to [node ID, input index]. Indices start at zero. Only one wire per port. |
+| automatic ends | A connection to a box can replace its automatic short end. To replace a real connection, explicitly remove its wire in the same atomic batch. |
 | move | id, x, y. Centers are in diagram coordinates. |
 | pull | id, t (0–1, excluding endpoints), dx, dy, optional radius. A local tug, for example t = 0.5 and dx = 45 to pull the midpoint right. |
 | reshape | id, bends. Use [] to reset, or 47 material offsets [dx,dy]. |
 | flip, types | Both take a braid id. Flip changes sign. Types sets two input object IDs in types. |
 | order | inputs and outputs, each a permutation of its boundary occurrence IDs |
-| place_state | id of a zero-input state, at equal to the number of initial input strands on its left. Use null to clear. This is a construction step. More than one state is unsupported. |
+| place_state | id of one zero-input state, at equal to the number of input strands on its left. Use null to clear. |
+| position_state | id of a state or scalar and either a live wire ID in wire plus side (left or right), or the full initial order in order including this occurrence. Replaces missing wire references. This is a construction. Verify the result in preview before accepting. |
+| order_sources | order containing every boundary input in its existing order, interleaved with all unanchored state and scalar occurrence IDs. |
+| bend_wire | wire ID, mode cup, cap or snake, side left or right and optional span. Creates explicit duality data. |
+| set_structures | structure with format weave-structures/1, Boolean dagger, pivotal, unitaryTwist, and twist none, balanced or ribbon. Always requires separate review. |
+| define_map | kind adjoint and generator, or kind pivotal or twist with objects or generator. Adds typed components. |
+| dagger | No additional fields. Construct the adjoint of the current term, including inverse crossings. |
+| decorate | kind pivotal or twist, wire and optional inverse Boolean. A pivotal move needs an outgoing boundary. |
 | remove | ids. Incident wires are removed with a node. |
 | style, title | Style takes a signature id, label and optional object color. Title takes title. |
 
@@ -104,7 +140,7 @@ The local session autosaves under `.runtime/session.json`. Close the server with
 
 **get_history** includes the exact typed `axiom.basis` where available. For user-axiom steps `assumptionStatus` compares the recorded equation to this live drawing. A changed or missing assumption cannot support reusing that step as current evidence. See [Recording](FORMAT.md).
 
-**get_theory** returns the typed signature and `userTheory.rules`. **get_diagram** retains the layered expression in `theory`, exposes user assumptions separately in `userTheory`, and with `geometry:true` also returns a portable `document`. **compare_diagrams** reads the free braided theory only.
+**get_theory** returns the typed signature and `userTheory.rules`. **get_diagram** retains the layered expression in `theory`, exposes user assumptions separately in `userTheory`, and with `geometry:true` also returns a portable `document`. **compare_diagrams** uses only structural laws. **compare_in_theory** includes the current user equations.
 
 1. **capture_rule_side** returns the current human selection as a typed side. Supply explicit `ids` to choose a region or `[]` for the entire board. Preserve generator IDs and zero-based steps. See [Theory format](THEORY.md).
 2. **define_rule** takes `revision`, `rule` and an optional `message`. Each new assumption is shown in the browser for review, even when direct editing is enabled. An agent undo or redo that changes assumptions also needs approval. Rejecting the proposal leaves the revision unchanged.
@@ -143,4 +179,4 @@ Example on a fresh Naturality session after confirming the returned ID and revis
 }
 ```
 
-**compare_diagrams** accepts target and optionally source, full Weave documents (get_diagram with geometry true includes the required fields). It checks typed layers up to interchange, then tries one supported local law in either direction. It returns equal with a reason or unknown. Unsupported comparisons, ambiguous positions of nullary generators and nonconventional drawings remain unknown. No negative inference follows from a failed match.
+Read [the checker guide](KERNEL.md) for details of all three certificate formats. A result of **disproved** needs a separating witness in the stated scope. A free distinction may disappear under the user equations. A missing match, a budget limit or an unsupported diagram leaves the comparison **unknown**.

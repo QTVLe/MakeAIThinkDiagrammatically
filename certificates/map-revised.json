@@ -1,0 +1,174 @@
+{
+  "format": "weave/1",
+  "title": "Idempotence · left",
+  "math": {
+    "objects": [
+      {
+        "id": "X"
+      },
+      {
+        "id": "Y"
+      }
+    ],
+    "generators": [
+      {
+        "id": "P",
+        "inputs": [
+          "X"
+        ],
+        "outputs": [
+          "X"
+        ]
+      },
+      {
+        "id": "Q",
+        "inputs": [
+          "Y"
+        ],
+        "outputs": [
+          "Y"
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "id": "input2",
+        "kind": "input",
+        "object": "X"
+      },
+      {
+        "id": "output4",
+        "kind": "output",
+        "object": "X"
+      },
+      {
+        "id": "box1",
+        "kind": "box",
+        "generator": "P"
+      }
+    ],
+    "wires": [
+      {
+        "id": "entry3",
+        "from": [
+          "input2",
+          0
+        ],
+        "to": [
+          "box1",
+          0
+        ]
+      },
+      {
+        "id": "exit5",
+        "from": [
+          "box1",
+          0
+        ],
+        "to": [
+          "output4",
+          0
+        ]
+      }
+    ],
+    "inputs": [
+      "input2"
+    ],
+    "outputs": [
+      "output4"
+    ]
+  },
+  "geometry": {
+    "labels": {
+      "X": {
+        "label": "X",
+        "color": "#315ed2"
+      },
+      "Y": {
+        "label": "Y",
+        "color": "#d16a30"
+      },
+      "P": {
+        "label": "p"
+      },
+      "Q": {
+        "label": "q"
+      }
+    },
+    "nodes": {
+      "input2": {
+        "x": 0,
+        "y": -164,
+        "width": 0,
+        "height": 0
+      },
+      "output4": {
+        "x": 0,
+        "y": 164,
+        "width": 0,
+        "height": 0
+      },
+      "box1": {
+        "x": 0,
+        "y": 0,
+        "width": 90,
+        "height": 60
+      }
+    },
+    "wires": {
+      "entry3": {
+        "bends": []
+      },
+      "exit5": {
+        "bends": []
+      }
+    }
+  },
+  "theory": {
+    "format": "weave-theory/1",
+    "name": "Idempotent processes",
+    "rules": [
+      {
+        "format": "weave-rule/1",
+        "id": "idempotent",
+        "name": "Idempotence",
+        "left": {
+          "inputs": [
+            "X"
+          ],
+          "steps": [
+            {
+              "at": 0,
+              "generator": "P"
+            },
+            {
+              "at": 0,
+              "generator": "P"
+            },
+            {
+              "at": 0,
+              "generator": "P"
+            }
+          ],
+          "outputs": [
+            "X"
+          ]
+        },
+        "right": {
+          "inputs": [
+            "X"
+          ],
+          "steps": [
+            {
+              "generator": "P",
+              "at": 0
+            }
+          ],
+          "outputs": [
+            "X"
+          ]
+        }
+      }
+    ]
+  }
+}

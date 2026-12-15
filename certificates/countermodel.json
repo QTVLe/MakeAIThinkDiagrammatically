@@ -1,0 +1,113 @@
+{
+  "format": "weave-model/1",
+  "signature": {
+    "objects": [
+      "X",
+      "Y"
+    ],
+    "generators": [
+      {
+        "id": "P",
+        "inputs": [
+          "X"
+        ],
+        "outputs": [
+          "X"
+        ]
+      },
+      {
+        "id": "Q",
+        "inputs": [
+          "Y"
+        ],
+        "outputs": [
+          "Y"
+        ]
+      }
+    ]
+  },
+  "start": {
+    "inputs": [
+      "X"
+    ],
+    "steps": [
+      {
+        "at": 0,
+        "generator": "P"
+      },
+      {
+        "at": 0,
+        "generator": "P"
+      }
+    ],
+    "outputs": [
+      "X"
+    ]
+  },
+  "end": {
+    "inputs": [
+      "X"
+    ],
+    "steps": [
+      {
+        "at": 0,
+        "generator": "P"
+      }
+    ],
+    "outputs": [
+      "X"
+    ]
+  },
+  "assumptions": [
+    {
+      "id": "idempotent",
+      "left": {
+        "inputs": [
+          "X"
+        ],
+        "steps": [
+          {
+            "at": 0,
+            "generator": "P"
+          },
+          {
+            "at": 0,
+            "generator": "P"
+          },
+          {
+            "at": 0,
+            "generator": "P"
+          }
+        ],
+        "outputs": [
+          "X"
+        ]
+      },
+      "right": {
+        "inputs": [
+          "X"
+        ],
+        "steps": [
+          {
+            "at": 0,
+            "generator": "P"
+          }
+        ],
+        "outputs": [
+          "X"
+        ]
+      }
+    }
+  ],
+  "prime": 3,
+  "values": [
+    {
+      "id": "P",
+      "value": 2
+    },
+    {
+      "id": "Q",
+      "value": 1
+    }
+  ]
+}

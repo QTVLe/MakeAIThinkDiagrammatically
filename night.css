@@ -1,0 +1,134 @@
+/* The drawing data always keeps the chosen object colour. These rules affect
+   the screen only. SVG and calculation sheet exports use their own palette. */
+.strandSwatch{height:22px;width:4px;border-radius:4px}
+#themeMode{font:21px/1 system-ui;margin-left:auto}
+.strandOption{display:flex;align-items:flex-start;gap:10px;padding:11px 0}
+#dialog .strandOption{display:flex;cursor:pointer}
+.strandOption input{width:18px;min-width:18px;height:18px;margin:1px 0;accent-color:#5484e5}
+.strandOption small{display:block;font:13px/1.5 system-ui;color:var(--muted);margin-top:4px}
+.repairPlan{background:var(--soft);border-radius:12px;padding:12px;margin:14px 0}
+.repairPlan>p{margin:5px 0}
+html[data-theme=dark]{
+  color-scheme:dark;--ink:#e1e8f4;--muted:#a4b2c8;--line:#303e54;--blue:#93b4ff;--soft:#203553;
+  --bg:#111925;--panel:#182230;--raised:#212e40;--hover:#293b54;--quiet:#c4d0e3;--accent:#416dd1;
+  --shadow:0 4px 20px #04091236,0 2px 4px #04091222;color:var(--ink);background:var(--bg)
+}
+html[data-theme=dark] :is(body,header,aside,dialog,.float){background:var(--panel);color:var(--ink);border-color:var(--line)}
+html[data-theme=dark] dialog::backdrop{background:#060b15a0;backdrop-filter:blur(3px)}
+html[data-theme=dark] :is(.float,dialog){box-shadow:var(--shadow)}
+html[data-theme=dark] button:hover:not(:disabled){background-color:var(--hover);color:white}
+html[data-theme=dark] :is(button.primary,#tools button.active,button.primary:hover:not(:disabled)){background:var(--accent);color:#fff}
+html[data-theme=dark] :is(#history,#save,#share,#theory,.crossings .tile,.field,dialog label,.tag,.sig,.hint,small,.record,.guide,.proposal h3,.orderPort,.formula,.menuItem,.issueItem,.row,.proofTerm small,.proofTrace small,.compareRule small,.playState,.meta){color:var(--quiet)}
+html[data-theme=dark] :is(#ai,#ai.active,#review,.proposal,.agentNote,.advicePanel,.advicePanel button,.theoryInfo,.pastBasis,.proofPremise,.proofNotice.condition,.certificateCard.condition,.basisBadge,.meta .axiom,.proposalCounts .axiom){
+  background:#2c2946;color:#d6c6ff;border-color:#514779
+}
+html[data-theme=dark] :is(input:not([type=color],[type=range],[type=checkbox]),select,textarea,pre,kbd,.chipRow button,.orderPort button,.lockedPort,.miniBox,.mini,.tile,.ruleCard,.moveCard,.signatureLine,.sideCapture,.playCaption,.pinActions,.historyTools select,.proofTerm,.theoryCard,.theoryOverview,.lessonCard,.libCard,.timelineList button,.proofData pre,.labPair figure,.savedCard,.snapshot,.planStep,.lessonBlock,.chip,.clipMini,.unitSlot,.segments,.segments button,.orderPort,.objectBadge,.userRule,.sourceChoice){
+  --tile:var(--raised);background:var(--raised);border-color:var(--line);color:var(--ink)
+}
+html[data-theme=dark] :is(.tile:hover,.tile.chosen,.timelineList button.active){--tile:var(--hover);background:var(--hover);border-color:#5d7aa3}
+html[data-theme=dark] :is(button.outline,.outline,.record,.timelineList button,hr){border-color:#41526b}
+html[data-theme=dark] :is(#learnShortcut,#labAbout,.labCheck strong,.proofTrace li>span,.proposalCounts span,.changeKind,.meta .geometry,#quickChoices button[aria-selected=true],#tools button[data-act=moves].active,.pinActions button,.segments button.active,#theory.active,.mutedLink,.labPeek,.link,.sideTitle button:hover,.lessonProgress .active){
+  background:var(--soft);color:var(--blue);border-color:#38547c
+}
+html[data-theme=dark] :is(.kernelInfo summary,.proofData summary,.repairPlan b,.field strong,.actions button:not(.primary,.danger),a,.active,.outline,.row .outline,.miniLink,.labMoves .labActions button:not(.primary),.historyHead strong){color:var(--blue)}
+html[data-theme=dark] :is(#status,#status[data-proof=free]){color:#87ddc2}
+html[data-theme=dark] :is(#status>svg,.proofNotice,.certificateCard,.meta .verified,.verifiedStamp,.basisOK,.compareResult.witness,.proposalCounts .verified,.verified,.labReady){background:#183b38;color:#8de5ce;border-color:#326459}
+html[data-theme=dark] :is(#status[data-proof=conditional],#status[data-proof=conditional]>svg){color:#cfb4fd}
+html[data-theme=dark] #status[data-proof=conditional]>svg{background:#3b3155}
+html[data-theme=dark] #status[data-proof=draft]:not(.warn){color:#abc8ff}
+html[data-theme=dark] #status[data-proof=draft]:not(.warn)>svg{background:#203553}
+html[data-theme=dark] #status.warn{color:#ffd395}
+html[data-theme=dark] :is(#status.warn>svg,.issueCard,.repair,.meta .exploratory,.proofNotice.warn,.separation,#dialog .compareResult.separated,.compareResult.unresolved,.pastBasis,.editNotice,.repairActions button,.proposalCounts .exploratory){color:#ffd69e;background:#403224;border-color:#745330}
+html[data-theme=dark] :is(.issueCard p,.issueItem,.issueItem:hover,.repairActions button:hover,.pastBasis p,.pastBasis strong){color:#f4c99c}
+html[data-theme=dark] :is(button.danger,#error){color:#ff9a89}
+html[data-theme=dark] :is(.record .reason,.historyHead,.playCaption p,.record small,.guide kbd,#paletteHint,.advicePanel p,.proposal p,.lessonCard p,.row small,.lessonMeta,.theoryThumb small,.verified small,.muted){color:var(--muted)}
+html[data-theme=dark] :is(#grid circle){fill:#33435b}
+html[data-theme=dark] :is(.piece.box rect.box){fill:#243247;stroke:#8da5c6;filter:none}
+html[data-theme=dark] .piece.box.selected rect.box,html[data-theme=dark] .piece.box:hover rect.box{stroke:#9abaff;fill:#293f62}
+html[data-theme=dark] .piece.box .math{fill:#f5f8ff}
+html[data-theme=dark] :is(.piece.selected,.piece.marked) :is(.boundaryBack,.braidBack){stroke:#8db6ff}
+html[data-theme=dark] :is(.wire path:not(.hit,.halo),.piece.braid path:not(.bridge),.input text,.output text,.port .pin,.strandSwatch,.sig em,.tile.object em,.chipRow em,.crossings svg){filter:brightness(1.36) saturate(.84)}
+html[data-theme=dark] .port:not(.free) .pin{stroke:var(--bg)}
+html[data-theme=dark] .port.free .pin{fill:#192331}
+html[data-theme=dark] .bridge{stroke:var(--bg)}
+html[data-theme=dark] .piece .sign rect{fill:#243652;stroke:#415775}
+html[data-theme=dark] .piece .sign text{fill:#c2d7ff}
+html[data-theme=dark] :is(.diagramThumb,.proofFigures>svg:not([width="20"]),.clipMini .diagramThumb,.rulePictures .diagramThumb,.labPair svg.diagramThumb){background:#111925;border-color:#334359}
+html[data-theme=dark] #empty h1{color:var(--ink)}
+html[data-theme=dark] #message{background:#2d415f;color:#eef5ff;border:1px solid #496086}
+html[data-theme=dark] #message.labReady{background:#174339;color:#b5f7df;border-color:#377762}
+html[data-theme=dark] :is(.wire.selected .halo,.wire:hover .halo){opacity:.34}
+.turns{display:flex;margin:6px 0 15px;gap:9px}
+.turns button{flex:1;min-width:0;flex-direction:column;gap:2px}
+.turns small{font-size:12px;color:var(--muted)}
+#board .piece.box text.turnLabel{font-size:18px}
+#board .piece.box:hover .turnHalo{opacity:.2}
+html[data-theme=dark] .turnStroke{filter:brightness(1.36) saturate(.84)}
+html[data-theme=dark] .piece.box .turnLabel{fill:#dee9fd}
+@media (prefers-reduced-motion:reduce){.tile,button,.float,.boundaryBack,.braidBack,.sign{transition:none}}
+
+.structPanel{display:grid;gap:9px;padding-bottom:12px}
+.structPanel h3{margin:14px 0 0}
+.structPanel p{margin:0}
+.structPanel .structureSample{display:flex;align-items:center;justify-content:space-between;gap:8px;height:auto;min-height:56px;padding:10px 12px;white-space:normal;border:1px solid var(--line);border-radius:12px;text-align:left}
+.structureSample b,.structureSample small{display:block;line-height:1.45}
+.structureSample small{margin-top:3px;color:var(--muted)}
+.structureSample svg{flex:none}
+#twistType,dialog .mapOption select{font:inherit;color:var(--ink);display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);margin:5px 0 10px;min-height:44px}
+dialog .mapOption[hidden]{display:none}
+.strandOption.unavailable{opacity:.62}
+#drawer .segments button[data-id="structures"]{padding-inline:4px}
+
+.tensorRow{display:grid;gap:6px;margin:12px 0}.tensorRow .row{padding:5px 9px;background:var(--soft);border-radius:10px;min-height:45px}
+.tensorRow b{overflow-wrap:anywhere;font:italic 20px Georgia,serif}
+.tensorRow button{min-width:40px;min-height:39px;font-size:19px}
+.imageAccess{margin-top:12px}
+.imageAccess small{display:block;line-height:1.5;margin-top:6px;color:var(--muted)}
+.imageAccess [aria-pressed=true]{background:var(--soft);color:var(--blue)}
+#board.inking{cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#board.inking *{cursor:crosshair!important}
+#board.inking.pan,#board.inking.pan *{cursor:grab!important}
+#context.inkBar{overflow:hidden}
+#context.inkBar button{min-height:39px}
+.inkSwatches{display:flex;gap:5px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#context .inkSwatches button{min-width:43px;flex:none;gap:6px;border:1px solid transparent;font:italic 19px Georgia,serif}
+#context .inkSwatches button i{height:19px;width:4px;border-radius:3px;background-color:var(--ink-color)}
+#context .inkSwatches button[aria-pressed=true]{border-color:var(--ink-color);background:var(--soft)}
+#context button[data-act=inkFinger]{font-size:12px}
+#context button[data-act=inkFinger][aria-pressed=true]{color:var(--blue);background:var(--soft)}
+.inkPick{display:grid;gap:8px}
+.inkPick button{justify-content:space-between;min-height:45px}
+.inkPick b{font:italic 20px Georgia,serif}
+@supports(height:100dvh){html{height:100dvh}}
+@media(pointer:coarse){
+ body{box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+ button{touch-action:manipulation}
+ input,select,textarea{font-size:16px!important}
+ #board .hit{stroke-width:28px}
+ #tools button,#context button,#zoom button,.segments button{min-height:42px;min-width:42px}
+ #canvas,#canvas *{-webkit-touch-callout:none}
+ #board .port .target{r:16px}
+}
+@media(max-width:530px){
+ #tools button[data-act=quick],#context.inkBar .tag{display:none}
+ #tools button{min-width:32px;min-height:36px}
+ #context.inkBar button{flex:none}
+}
+@media(max-width:359px){#tools button{min-width:29px}#tools .divider{display:none}}
+.compareTheory{margin:14px 0}
+html[data-theme=dark] :is(.sig span,.sig .tensor,.connection,#drawer .connection,.adviceConsent p,.adviceConsent details,.adviceSteps ol,.localSteps){color:var(--quiet)}
+html[data-theme=dark] :is(.adviceScope,.noRules,.noRules button,.compareRule>div:last-child){background:var(--raised);color:var(--ink);border-color:#3b506e}
+html[data-theme=dark] .noRules button{background:var(--soft);color:#b2caff}
+html[data-theme=dark] :is(#drawer .advicePanel h3,.adviceSteps summary,.advicePanel summary,.adviceConsent summary,.adviceScope span){color:#cfbdfc}
+html[data-theme=dark] .adviceReview .localWitness{color:#80dcc0}
+html[data-theme=dark] .adviceProgress i{background:#575078}
+html[data-theme=dark] .adviceProgress .done{background:#b7acff}
+html[data-theme=dark] .adviceScope svg{border-radius:8px}
+html:not([data-theme=dark]) :is(.sig span,.sig .tensor,.sideFoot kbd){color:#576985}
+#askView{line-height:1.5}
+#askView .includeFrame{margin:12px 0;display:flex;align-items:flex-start;gap:10px;border-radius:12px;background:var(--soft);color:var(--ink);padding:12px;cursor:pointer}
+#askView .includeFrame input{width:20px;height:20px;padding:0;margin:1px 0 0;flex:none;accent-color:#436ed2}
+#askView .includeFrame small{display:block;margin-top:3px;color:var(--muted);font-size:13px;font-weight:400}
+.scalarValues{display:flex;gap:6px;flex-wrap:wrap}
+.scalarValues span{padding:5px 9px;border-radius:7px;background:rgba(127,136,165,.14);font:600 14px/1.4 ui-monospace,monospace;overflow-wrap:anywhere}
+.modelEvidence p{font:inherit;line-height:1.5;white-space:normal}.proofFigures b{font:24px Georgia,serif}.proofNotice strong+p::first-letter{text-transform:uppercase}

@@ -39,7 +39,7 @@ function historyBody(){
   return `<div class="row">
     <button data-act="replay" class="primary" ${disabled}>${icon('play',15)}Replay</button>
     <button data-act="recording" class="outline" ${disabled}>${icon('download',15)}Export log</button>
-  </div>`+(s.events.length?historyTools():'<p>Move a box or bend a strand. Each gesture is recorded as one step.</p>');
+  </div>`+ProofUI.summaryCard()+(s.events.length?historyTools():'<p>Move a box or bend a strand. Each gesture is recorded as one step.</p>');
 }
 function playerControls(){
   const p=playing,n=p.events.length,idx=p.index,e=p.events[idx-1];
@@ -66,6 +66,7 @@ function playerControls(){
     <div class="snapshotActions">${btn('compareStep','compare','Compare','Inspect this step side by side','outline')}${btn('restoreStep','history','Restore…','Restore this snapshot as a new edit','outline')}</div>
     <div class="snapshotActions">${btn('editCaption','edit','Caption & timing','Edit this replay copy','outline')}${btn('sheet','book','Sheet…','Export a printable calculation sheet','outline')}</div>
     ${p.edited?'<p class="editNotice">Edited replay · Export log to keep these changes.</p>':''}
+    ${!moving?ProofUI.summaryCard(p.events.slice(0,idx)):''}
     <div class="timelineList">${p.events.map((a,i)=>`<button data-act="seek" data-index="${i+1}" class="${i+1===idx?'active':''}"><span>${i+1}</span>${esc(a.label)}</button>`).join('')}</div>
     <div class="row">${btn('recording','download','Export log')}${btn('exportSvg','download','SVG')}</div>
     <hr>${btn('exitPlayback','right','Back to live drawing','','wide outline')}`;

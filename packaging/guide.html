@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quick start · Weave 2.10</title>
+<title>Quick start · Weave 3.0</title>
 <link rel="icon" href="App/weave.svg" type="image/svg+xml">
 <style>
 *{box-sizing:border-box}
@@ -38,13 +38,13 @@ details[open] summary{margin-bottom:10px}
 </style>
 </head>
 <body><main>
-<header><img src="App/weave.svg" width="38" height="38" alt=""><strong>Weave</strong><span>2.10 Lab &nbsp; / &nbsp; Quick start</span></header>
+<header><img src="App/weave.svg" width="38" height="38" alt=""><strong>Weave</strong><span>3.0 &nbsp; / &nbsp; Quick start</span></header>
 <section class="hero">
 <div>
 <h1>Draw with strings.</h1>
 <p>Extract the whole ZIP to a local folder. On 64-bit Windows, double-click <b>Weave.exe</b>. Keep its window open while you draw in your browser.</p>
 <p>For a single-file editor on any computer with a recent desktop browser, open the offline copy.</p>
-<a class="go" href="Offline/Weave-Lab.html">Open offline editor &nbsp; →</a>
+<a class="go" href="Offline/Weave-3.0.html">Open offline editor &nbsp; →</a>
 </div>
 <svg viewBox="0 0 190 230" role="img" aria-label="Two labeled boxes followed by an explicit braid">
 <g stroke-linecap="round" stroke-width="4" fill="none">
@@ -61,6 +61,8 @@ details[open] summary{margin-bottom:10px}
 <h2>Your first diagram</h2>
 <ol>
 <li>Start with <b>Naturality</b>. Drag a box or pull a colored wire. Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> to undo. Use the braiding palette for a real overcrossing or undercrossing.</li>
+<li>Click the pen or press <kbd>D</kbd>. Draw a strand or a U-turn, or sketch a box and choose its type. Press <kbd>V</kbd> to select. Pin a drawing with <kbd>R</kbd> and press it again to compare.</li>
+<li>Open <b>Theory → Structures</b> to choose the standard extra laws or try a calculation. Under <b>Moves</b> preview and apply a step. Press <kbd>K</kbd> to inspect its proof and save the certificate.</li>
 <li>Click the drawing title to switch examples or choose <b>Learn by doing</b>. Try <b>Theory</b> to add typed generators and user axioms.</li>
 <li>For a worked calculation choose <b>Open JSON file</b> from the title menu and select <b>Examples → Naturality.weave-recording.json</b>. Or read the <a href="Examples/Projector.weave-sheet.html">projector calculation</a>.</li>
 </ol>
@@ -69,6 +71,7 @@ details[open] summary{margin-bottom:10px}
 <h2>Send a copy to someone</h2>
 <div class="cols">
 <div><h3>The editor</h3>
+<p>Read the <a href="KERNEL.md">checker guide</a> or try the small files in <b>certificates</b>. Open <code>square.json</code> and press <kbd>R</kbd> to pin it. Open <code>map-revised.json</code>, press <kbd>R</kbd> again and choose <b>Check with current equations</b>. The counterexample uses arithmetic modulo 3.</p>
 <p>Send the original ZIP for the Windows edition. For a much smaller download, choose <b>Share → Editor only</b> and send the HTML file. The recipient downloads it and opens it in a browser.</p></div>
 <div><h3>An editable drawing</h3>
 <p>Choose <b>Share → Editor with this drawing</b>. The HTML includes the current diagram, all labels, signature and rules. Edits to a shared copy need another <b>Share</b> or <b>Save</b> before closing.</p></div>
@@ -80,16 +83,18 @@ details[open] summary{margin-bottom:10px}
 <p>In the Windows edition open <b>Naturality</b>, clear the selection with <kbd>Esc</kbd> and choose <b>Try MCP demo</b> in the Weave window. This scripted rehearsal works offline. Click <b>Preview</b> to see the proposed move. Choose <b>Apply</b> to keep it, or dismiss it.</p>
 <details><summary>Connect a compatible MCP client</summary>
 <p>Choose <b>Copy MCP setup</b> in the launcher. Merge the copied <code>weave</code> entry into a trusted client's <code>mcpServers</code> configuration. It starts the included local <code>App/node.exe</code> with <code>App/mcp.cjs</code>. Copy it again if you move the folder.</p>
+<p>Clients use <code>get_verification</code> for the typed term, proof evidence and current selection. In <b>AI → Share diagram images</b> you can also enable <code>get_canvas</code> for a rendered PNG. Closing the tab ends image sharing.</p>
 <p>Connected clients can inspect your drawing. Keep <b>AI → Preview first</b> for human approval of changes. Stop the local connection with <b>Quit Weave</b>. Only connect services you trust with your data.</p>
 </details>
 <details><summary>Ask Codex about a selection</summary>
 <p>Optional. Requires your own compatible, already signed-in Codex CLI and its normal workspace permissions. Choose <b>AI → Ask Codex</b>, read the disclosure, then <b>Ask once</b> only if you want to send the current diagram, rules and selection through that client. This uses your existing allowance. Advice is read-only. Review and apply a verified move yourself.</p>
+<p>For a visual consultation enable <b>Share diagram images</b> in this tab. That allows trusted connected clients to request renders. In <b>Ask Codex</b>, tick <b>Also send one diagram image</b> and choose <b>Ask with image</b> for this request. This includes a fitted PNG, the typed term and the checker result. Leave the box clear for structured data alone. Stop sharing when finished.</p>
 <p>If the client requires a trusted project, refuses access or is absent, continue editing locally or try the scripted demo. No account comes with Weave.</p>
 </details>
 <details><summary>Saved work, Windows requirements and recovery</summary>
 <p>Use a recent desktop Chrome or Edge. Windows edition targets Windows 10 or 11 x64 with .NET Framework 4.8. It includes the Node.js runtime and its <a href="App/Node-LICENSE.txt">license notices</a>. This build has no publisher signature. If Windows or your organization restricts running it, use the offline editor where allowed.</p>
 <p>Weave.exe uses only <code>127.0.0.1:43128</code> for the local room. Open one instance. To reconnect use <b>Open canvas</b>. If the port is busy, close other copies or use the offline editor.</p>
-<p>The Windows room saves edits under <code>%LOCALAPPDATA%\Weave\2.10-Lab</code>. The Sketchbook stays in this browser profile. Back up drawings with <b>Save</b> and export important recordings before changing computers, moving files or clearing browser storage. A shared HTML drawing opens at its embedded starting point each time.</p>
+<p>The Windows room saves edits under <code>%LOCALAPPDATA%\Weave\3.0</code>. The Sketchbook stays in this browser profile. Back up drawings with <b>Save</b> and export important recordings before changing computers, moving files or clearing browser storage. A shared HTML drawing opens at its embedded starting point each time.</p>
 <p>To remove the program, quit and delete the extracted folder. For recovery, quit first and keep a private backup of <code>session.json</code>. Renaming that file lets Weave start with a fresh sample. Keep the data directory private.</p>
 </details>
 </section>

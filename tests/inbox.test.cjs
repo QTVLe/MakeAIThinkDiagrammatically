@@ -50,6 +50,7 @@ test('Only the confirming tab can start once. The short-lived credential cannot 
     await assert.rejects(human('advice_prepare',{...request,revision:1}),/Stale/);
     const id=await prepare();
     await assert.rejects(human('advice_start',{id}),/Confirm/);
+    await assert.rejects(human('advice_start',{id,consent:'ask-once-with-canvas'}),/Enable diagram images/);
     await assert.rejects(human('advice_start',{id,consent:'ask-once',commands:[]}),/Unexpected/);
     await assert.rejects(human('advice_start',{id,client:M.id('tab'),consent:'ask-once'}),/another tab/);
     assert.equal(runs,0);
@@ -57,7 +58,7 @@ test('Only the confirming tab can start once. The short-lived credential cannot 
     await assert.rejects(human('advice_status',{id,client:M.id('tab')}),/another tab/);
     await assert.rejects(post(ai,{op:'advice_status',id}),/Local Weave/);
     assert.equal(runs,1);assert.notEqual(cred.key,ai.key);
-    for(const op of ['highlight_elements','get_history','edit','edit_diagram','apply_rewrite','animate_transformation','undo','advice_start','advice_status']){
+    for(const op of ['get_canvas','get_verification','highlight_elements','get_history','edit','edit_diagram','apply_rewrite','animate_transformation','undo','advice_start','advice_status']){
       await assert.rejects(post(cred,{op,revision:0,id}),/only three reads/);
     }
     await assert.rejects(post(cred,{op:'get_diagram',geometry:true}),/geometry/);

@@ -71,10 +71,53 @@ function insertionPicker(){
     <div class="insertList">${options.map(g=>`<button type="button" data-act="splice" data-id="${g.id}" data-wire="${w.id}"><em>${esc(M.label(d,g.id))}</em>
       <span class="sig">${types(d,g.inputs)} → ${types(d,g.outputs)}</span>${icon('right')}</button>`).join('')}</div>`);
 }
+function needsInitialRow(d){
+  const a=M.sources(d);
+  return !!(d.math.initialRow||a.length>1||a.length===1&&d.math.inputs.length&&!M.signature(d,a[0]).outputs.length);
+}
+function initialRowDialog(){
+  const d=s.doc,rev=s.revision,screen=d.geometry.nodes;
+  const input=k=>M.node(d,k).kind==='input',initial=M.sourceRow(d);
+  const geometric=()=>{
+    const keys=d.math.inputs.slice();
+    for(const n of M.sources(d).sort((a,b)=>screen[a.id].x-screen[b.id].x)){
+      const i=keys.findIndex(k=>screen[k].x>screen[n.id].x);
+      keys.splice(i===-1?keys.length:i,0,n.id);
+    }
+    return keys;
+  };
+  let order=initial||geometric();
+  const cmd=()=>({type:'order_sources',order});
+  modal('Order states and inputs','<p>Read this list from left to right. A state creates its outputs at its chosen gap. A scalar has no strands. Input order stays fixed.</p>'+
+    '<div id="tensorRow" class="tensorRow"></div><button type="button" class="outline" id="drawnRow">Use drawn order</button>'+
+    '<div id="rowResult" aria-live="polite"></div><p>This records an explicit tensor order. Moving a box later leaves it unchanged.</p>',()=>{
+      M.ensure(s.revision===rev,'The board changed. Reopen the initial row.');
+      return edit(cmd(),M.sources(d).map(n=>n.id));
+    },'Set initial row');
+  function draw(){
+    const next=Rules.apply(d,cmd()),term=Verification.inspect(next);
+    const button=(index,step)=>'<button type="button" data-rank="'+index+'" data-step="'+step+'" title="Move '+(step<0?'left':'right')+'" '+(!order[index+step]?'disabled':'')+'>'+(step<0?'←':'→')+'</button>';
+    $('#tensorRow').innerHTML=order.map((k,i)=>{
+      const n=M.node(d,k),sig=M.signature(d,n),name=input(k)?'Input '+(d.math.inputs.indexOf(k)+1):sig.outputs.length?'State':'Scalar';
+      return '<div class="row"><span class="tag">'+(i+1)+'</span><small>'+name+'</small><b>'+esc(M.label(d,n.generator||n.object))+'</b><span class="spacer"></span>'+
+        (input(k)?'':button(i,-1)+button(i,1))+'</div>';
+    }).join('');
+    for(const el of $$('[data-rank]'))el.onclick=()=>{
+      const a=Number(el.dataset.rank),b=a+Number(el.dataset.step);
+      [order[a],order[b]]=[order[b],order[a]];draw();
+    };
+    $('#rowResult').innerHTML=term.valid?'<h3>Checked expression</h3><div class="formula">'+esc(Rules.derive(next).expression)+'</div>':
+      '<p class="repair">'+esc(term.reason)+' Try another position or check the order of outgoing strands.</p>';
+    $('dialog button[type=submit]').disabled=M.same(initial,order);
+    $('dialog button[type=submit]').textContent=term.valid?'Set initial row':'Keep as sketch';
+  }
+  $('#drawnRow').onclick=()=>{order=geometric();draw();};
+  draw();
+}
 function loneState(d){
   if(!d.math.inputs.length)return null;
-  const states=d.math.nodes.filter(n=>n.kind==='box'&&!M.signature(d,n).inputs.length);
-  return states.length===1&&M.signature(d,states[0]).outputs.length?states[0]:null;
+  const states=M.sources(d);
+  return states.length===1&&!states[0].pivot&&M.signature(d,states[0]).outputs.length?states[0]:null;
 }
 function statePositionDialog(){
   const d=s.doc,n=loneState(d),revision=s.revision;
@@ -110,6 +153,69 @@ function statePositionDialog(){
   };
   $('#stateGap').onchange=draw;draw();$('#stateGap').focus();
 }
+// A state inside a diagram can be introduced next to a specific live wire.
+// Offer nearby choices first, but only the selected order is recorded.
+function sourcePositions(d,id){
+  const n=M.node(d,id),m=d.math,p=d.geometry.nodes[id],list=[];
+  M.ensure(n?.kind==='box'&&!M.signature(d,n).inputs.length,'Select a state or scalar.');
+  const title=k=>{
+    const a=M.node(d,k);
+    return M.boundary(a)?a.kind+' '+(m[a.kind+'s'].indexOf(k)+1):workingTitle(d,a);
+  };
+  for(const [i,w] of m.wires.entries()){
+    if(w.from[0]===id)continue;
+    const points=G.points(d,w);
+    const nearest=points.reduce((a,b)=>G.dist(p,a)<G.dist(p,b)?a:b);
+    const label=M.label(d,M.portType(d,'from',w.from))+' · '+title(w.from[0])+' → '+title(w.to[0]);
+    for(const side of ['left','right']){
+      const matches=(p.x<nearest.x)===(side==='left');
+      list.push({score:G.dist(p,nearest)+(matches?0:180),
+        command:{type:'position_state',id,wire:w.id,side},
+        name:(side==='left'?'Left':'Right')+' of strand '+(i+1)+' · '+label});
+    }
+  }
+  const row=M.sourceRow(d)??(M.sources(d).every(a=>a.id===id)?m.inputs:null);
+  if(row){
+    const base=row.filter(k=>k!==id);
+    for(let i=0;i<=base.length;i++){
+      const order=base.toSpliced(i,0,id);
+      const where=base[i]?'before '+title(base[i]):i?'after '+title(base[i-1]):'empty domain';
+      list.push({score:1e6+i,command:{type:'position_state',id,order},name:'Initial row · gap '+(i+1)+' · '+where});
+    }
+  }
+  return list.sort((a,b)=>a.score-b.score);
+}
+function positionSource(id){
+  const d=s.doc,rev=s.revision,list=sourcePositions(d,id),n=M.node(d,id);
+  M.ensure(list.length,'Set the initial tensor row for the other states first.');
+  const lost=n.pivot&&!M.wire(d,n.pivot[0]);
+  const current=list.findIndex(({command:c})=>c.wire&&n.pivot?c.wire===n.pivot[0]&&c.side===(n.pivot[1]?'right':'left'):
+    !!c.order&&!n.pivot&&M.same(M.sourceRow(d),c.order));
+  // Bound the search. Larger drawings still allow deliberate choice.
+  const limit=d.math.nodes.length<80?20:d.math.nodes.length<200?6:0;
+  const suggested=current>=0&&Verification.inspect(d).valid?current:
+    list.slice(0,limit).findIndex(a=>Verification.inspect(M.apply(d,a.command)).valid);
+  const choose=()=>list[$('#statePosition').selectedIndex].command;
+  modal('Position '+workingTitle(d,n),'<p>'+(lost?'Its reference strand was removed. ':'')+
+    'Place the state in the tensor order beside a highlighted strand, or in the initial row. The curves stay in place.</p>'+
+    '<label for="statePosition">Tensor position</label><select id="statePosition">'+
+    list.map((a,i)=>'<option'+(i===suggested?' selected':'')+'>'+esc(a.name)+(i===current?' · current':'')+'</option>').join('')+
+    '</select><div id="statePreview" aria-live="polite"></div>'+
+    '<p>Changing the order starts a new calculation. Undo restores the previous position.</p>',()=>{
+      M.ensure(rev===s.revision,'The board changed. Reopen the state preview.');
+      return edit(choose(),[id]);
+    },'Set position');
+  function draw(){
+    const c=choose(),next=M.apply(d,c),result=Verification.inspect(next),keys=c.wire?[id,c.wire]:[id];
+    const formula=result.valid?'<h3>Typed expression</h3><div class="formula">'+esc(Rules.derive(next).expression)+'</div>':
+      '<p class="repair">'+esc(result.reason)+' Try another position or fix the remaining states.</p>';
+    $('#statePreview').innerHTML=theoryThumb(next,keys)+formula;
+    const submit=$('dialog button[type=submit]');
+    submit.disabled=M.same(d.math,next.math);
+    submit.textContent=result.valid?'Set position':'Keep as sketch';
+  }
+  $('#statePosition').onchange=draw;draw();
+}
 function statusBody(d){
   const {math:m}=d,ts=keys=>types(d,keys.map(k=>M.node(d,k).object));
   const advice={
@@ -124,11 +230,25 @@ function statusBody(d){
   };
   let body=`<h3>Ordered boundary</h3><div class="sig">${ts(m.inputs)} → ${ts(m.outputs)}</div>`;
   const source=loneState(d);
+  for(const n of m.nodes.filter(n=>n.pivot)){
+    const missing=!M.wire(d,n.pivot[0]);
+    body+='<div class="repairPlan"><b>'+esc(workingTitle(d,n))+(missing?' · missing strand':' · state position')+'</b><p>'+
+      (missing?'The strand marking where this state enters was removed. Choose another strand or the initial row.':
+      'Placed on the '+(n.pivot[1]?'right':'left')+' of strand '+(m.wires.findIndex(w=>w.id===n.pivot[0])+1)+'.')+
+      '</p>'+panelButton('positionSource',missing?'Preview repair…':'Edit position…','data-id="'+n.id+'"','outline full')+'</div>';
+  }
   if(source){
     const pos=source.sourceAt;
     body+=`<h3>Initial row</h3><div class="sourceChoice"><span>${V.sym(d,source.generator)} · ${pos===undefined?'Position needed':'Gap '+(pos+1)}</span>
       ${btn('placeState','edit',pos===undefined?'Choose gap…':'Edit position…','','outline')}</div>`;
   }
+  if(source)body+=StrandUI.gapHint(d,source);
+  if(needsInitialRow(d)){
+    const row=M.sourceRow(d);
+    body+='<h3>Initial tensor row</h3><p>'+(row?esc(row.map(k=>{const n=M.node(d,k);return M.label(d,n.generator||n.object);}).join(' ⊗ ')):'Several states or a scalar need a position among the inputs. Preview a suggested order and move items left or right.')+
+      '</p>'+btn('initialRow','layout',row?'Edit initial row':'Preview initial row','','outline full');
+  }
+  body+=StrandUI.suggestion(d);
   const opens=report.open,inner=opens.filter(a=>!M.boundary(M.node(d,a.p[0])));
   if(opens.length){
     body+=`<h3>${opens.length} open port${opens.length>1?'s':''}</h3><p>Tap a port here, then another on the board. Or add typed endpoints for the open boxes.</p>`;
@@ -148,7 +268,7 @@ function statusBody(d){
       <button class="issueItem" data-act="issue" data-index="${j}">${icon('issue')}${esc(i.message)}</button>
       <p>${esc(advice[i.code]||'Select this issue to locate it on the board.')}</p>
       <div class="repairActions">${fix('issue','Locate')}
-        ${i.code==='type'?fix('disconnectIssue','Disconnect wire'):''}
+        ${i.code==='type'?fix('disconnectIssue','Disconnect wire')+fix('repairType','Change one box…'):''}
         ${['reverse','loop','collision'].includes(i.code)&&bends?.length?fix('smoothIssue','Smooth wire'):''}
         ${i.code==='order'?fix('orderPreview','Use drawn order…'):''}
         ${i.code==='intersection'&&hit>=0?panelButton('pickHit','Choose crossing…',`data-index="${hit}"`,'mutedLink'):''}
@@ -158,7 +278,7 @@ function statusBody(d){
   if(!report.issues.length)body+=theory.status==='derived'?`<h3>Typed expression</h3><div class="formula">${esc(theory.expression)}</div><p>All ports agree. No drawing issues detected.</p>`:
     `<h3>Expression unknown</h3><p class="repair">${esc(theory.reason)}</p>`;
   if(theory.status==='derived'&&m.nodes.length)body+=btn('tidy','layout','Arrange drawing…','','outline full');
-  return body+btn('moves','flip','See checked moves','','menuItem')+`<hr><p>Flow runs from top to bottom. The geometric check samples your curves. Only explicitly signed crossings count as braids.</p>`;
+  return body+ProofUI.detail()+btn('moves','flip','See checked moves','','menuItem')+`<hr><p>Flow runs from top to bottom. The geometric check samples your curves. Only explicitly signed crossings count as braids.</p>`;
 }
 function cycleSelection(step,extend=false){
   const d=doc(),geo=d.geometry.nodes;
@@ -180,6 +300,7 @@ function selectionActions(){
   const aligns=[['alignX','Align in a column'],['alignY','Align in a row'],['spreadX','Space horizontally'],['spreadY','Space vertically']];
   modal('Selection',`<p>${selected.length} selected · ${nodes.length} pieces · ${selected.length-nodes.length} wires</p>
     ${w?opt('insertPicker','plus','Insert a morphism…'):''}
+    ${nodes.length===1&&selected.length===1&&nodes[0].kind==='box'&&!M.signature(d,nodes[0]).inputs.length?opt('positionSource','layout','Set tensor position…'):''}
     ${d.theory?.rules.length&&!theoremUI.draft?opt('equations','book','Find equations here…'):''}
     ${opt('fitSelection','fit','Zoom to selection')}${opt('captureSelected','book','Use as left side…')}
     ${nodes.length>=2?`<h3>Arrange pieces</h3><div class="alignGroup">${aligns.filter(([a])=>!a.startsWith('spread')||nodes.length>=3).map(([a,t])=>panelButton('align',t,`data-mode="${a}"`)).join('')}</div>`:''}
@@ -200,6 +321,8 @@ function openQuick(point=null){
   addAction('generator','Define morphism','Signature','box');
   addAction('tidy','Arrange drawing','Preview','layout');
   addAction('status','Inspect and repair','Diagram check','issue');
+  addAction('preferences','Canvas preferences','Appearance & gestures','edit');
+  addAction('proof','Inspect proof or export certificate','K','check');
   addAction('theory','Theory and rules','T','book');
   addAction('equations','Find equations here','E','book');
   for(const r of d.theory?.rules||[])add(r.name,'User axiom',icon('book'),()=>equationFinder(r.name));
@@ -246,14 +369,14 @@ function placeControlDock(){
     const context=$('#context'),status=$('#status'),zoom=$('#zoom'),tools=$('#tools'),note=$('#message');
     const width=canvas.clientWidth;
     const low=status.offsetLeft+status.offsetWidth+10,high=zoom.offsetLeft-10;
-    const fits=width>=580&&context.offsetWidth>0&&high-low>=context.offsetWidth;
+    const fits=!context.classList.contains('inkBar')&&width>=580&&context.offsetWidth>0&&high-low>=context.offsetWidth;
     context.classList.toggle('docked',fits);
     if(fits){
       const center=G.clamp(width/2,low+context.offsetWidth/2,high-context.offsetWidth/2);
       context.style.setProperty('--dock',center+'px');
     }
     const slot=Math.floor((width-tools.offsetWidth)/2)-22;
-    const beside=slot>=208&&tools.offsetWidth>0&&!!note.querySelector('.undoApplied');
+    const beside=slot>=188&&tools.offsetWidth>0&&!!note.querySelector('.undoApplied');
     note.classList.toggle('besideTools',beside);
     if(beside)note.style.setProperty('--available',Math.min(slot,415)+'px');
 }
@@ -268,7 +391,8 @@ function wireStudio(){
     const i=report.issues[+b.dataset.index];return i.ids.find(k=>M.wire(s.doc,k));
   };
   const flows={
-    placeState:statePositionDialog,quick:()=>openQuick(),selectionMenu:selectionActions,insertPicker:insertionPicker,
+    positionSource:b=>positionSource(b.dataset.id||selected[0]),
+    initialRow:initialRowDialog,placeState:statePositionDialog,quick:()=>openQuick(),selectionMenu:selectionActions,insertPicker:insertionPicker,
     splice:b=>{
       const {commands,keys,expanded}=Editing.insert(s.doc,b.dataset.wire,b.dataset.id,.5,true);
       previewBatch('Insert a morphism','This splits the wire into two typed connections.'+(expanded?' Lower elements move down slightly to make room.':''),commands,keys,'Insert box');

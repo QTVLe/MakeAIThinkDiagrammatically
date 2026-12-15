@@ -2,8 +2,8 @@
 const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process'),assert=require('node:assert/strict'),readline=require('node:readline');
 const {startBrowser,root,runDir,delay}=require('./browser.cjs');
 const {launch}=require('../server.cjs');
-function client(profile){
-  const cp=spawn(process.execPath,['mcp.cjs'],{cwd:root,env:{...process.env,WEAVE_TEST_PROFILE:profile},stdio:['pipe','pipe','pipe'],windowsHide:true});
+function client(profile,options={}){
+  const cp=spawn(process.execPath,['mcp.cjs'],{cwd:root,env:{...process.env,WEAVE_TEST_PROFILE:profile,...options},stdio:['pipe','pipe','pipe'],windowsHide:true});
   const pending=new Map();let i=0;
   cp.stderr.on('data',b=>console.error(b.toString()));
   const lines=readline.createInterface({input:cp.stdout});

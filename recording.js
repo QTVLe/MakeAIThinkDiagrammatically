@@ -1,5 +1,6 @@
 'use strict';
 var Recording=((M,G,R,J,T)=>{
+  const verify=typeof module==='object'?require('./verification.js'):Verification;
   const number=(n,fallback=0,max=30000)=>Number.isFinite(n)?Math.min(max,Math.max(0,n)):fallback;
   const text=x=>typeof x==='string'?x.slice(0,700):'';
   function recordedAxiom(e){
@@ -47,6 +48,8 @@ var Recording=((M,G,R,J,T)=>{
           const result=R.apply(reverse?after:before,{type:'apply_rule',ruleId,direction,match});
           const pinned=!Object.hasOwn(raw.axiom,'basis')||T.matchesBasis(raw.axiom.basis,result.axiom.basis);
           if(pinned&&M.same(result.document,reverse?before:after)){
+            entry.proof=reverse?verify.reverse(result.proof):result.proof;
+            verify.bind(entry.proof,before,after,'user axiom');
             entry.kind='user axiom';entry.reason=J.historyReason(result.axiom.reason,entry.action);entry.axiom=result.axiom;
             entry.label=(entry.action==='undo'?'Undo · ':entry.action==='redo'?'Redo · ':'')+result.axiom.label;
           }
@@ -57,6 +60,8 @@ var Recording=((M,G,R,J,T)=>{
           const reversed=entry.action==='undo';
           const result=R.apply(reversed?after:before,[{type:'rewrite',id:raw.rewrite}]);
           if(M.same(result.document,reversed?before:after)){
+            entry.proof=reversed?verify.reverse(result.proof):result.proof;
+            verify.bind(entry.proof,before,after,'verified');
             entry.kind='verified';entry.reason=J.historyReason(result.checked.reason,entry.action);entry.rewrite=raw.rewrite;
             entry.label=(entry.action==='undo'?'Undo · ':entry.action==='redo'?'Redo · ':'')+result.checked.label;
           }
@@ -67,7 +72,66 @@ var Recording=((M,G,R,J,T)=>{
       return entry;
     });
   }
-  return {pack,unpack,audit};
+  // Read local session snapshots with the same scepticism as dropped files.
+  // Old sessions have no proof field. Regenerate it from the actual edit.
+  function restore(s){
+    // Earlier editions allowed bare ports. Upgrade only live snapshots.
+    // Imported recordings are still audited against the original raw data.
+    s.doc=M.finish(M.validate(s.doc));
+    for(const name of ['past','future','events']){
+      s[name]=s[name].map(e=>{
+        const clean=unpack(pack([{...e,before:M.finish(M.validate(e.before)),after:M.finish(M.validate(e.after))}]))[0];
+        if(['verified','user axiom'].includes(e.kind)&&!clean.proof){
+          clean.kind='exploratory';clean.label='Unconfirmed recorded move';
+        }
+        return clean;
+      });
+    }
+    return s;
+  }
+  function chain(events,live,from){
+    M.ensure(events.length,'There are no recorded moves yet.');
+    let first=events.length;
+    while(first>0){
+      const e=events[first-1];
+      if(from!==undefined&&e.revision<=from)break;
+      if(!['geometry','verified','user axiom'].includes(e.kind))break;
+      first--;
+    }
+    const slice=events.slice(first);
+    M.ensure(slice.length,'Apply a checked move first. Construction starts a fresh calculation.');
+    M.ensure(from===undefined||slice[0].revision===from+1,'This interval crosses an unverified edit or lost history.');
+    const proofs=[],revisions=[];
+    let previous=null;
+    for(const e of slice){
+      if(previous)M.ensure(e.revision===previous.revision+1&&M.same(previous.after,e.before),'Discontinuous history.');
+      previous=e;
+      if(e.kind==='geometry'){
+        M.ensure(M.same(e.before.math,e.after.math)&&M.same(e.before.theory,e.after.theory)&&!G.inspect(e.after).issues.length,'Geometry changed the graph or drawing status.');
+        continue;
+      }
+      M.ensure(e.proof,'A recorded step has no evidence.');
+      verify.bind(e.proof,e.before,e.after,e.kind);
+      proofs.push(e.proof);revisions.push(e.revision);
+    }
+    const proof=verify.join(proofs);
+    const audit=verify.against(proof,live);
+    return {proof,audit,revisions,from:slice[0].revision-1,to:slice.at(-1).revision};
+  }
+  // A reference must be exactly the stored left endpoint. Matching a
+  // revision number from a different room or replay is insufficient.
+  function between(events,left,right,from,to){
+    try{
+      if(!Number.isInteger(from)||from<0||from>=to)return null;
+      const start=events.find(e=>e.revision===from+1);
+      if(!start||!M.same(start.before,left)||!M.same(events.at(-1).after,right))return null;
+      if(G.inspect(left).issues.length||G.inspect(right).issues.length)return null;
+      const seq=chain(events,right,from);
+      if(seq.to!==to||!seq.audit.current||!verify.against(seq.proof,left).atStart)return null;
+      return seq;
+    }catch{return null;}
+  }
+  return {pack,unpack,audit,restore,chain,between};
 })(typeof module==='object'?require('./model.js'):Model,typeof module==='object'?require('./geometry.js'):Geometry,
   typeof module==='object'?require('./rules.js'):Rules,typeof module==='object'?require('./journal.js'):Journal,
   typeof module==='object'?require('./theory.js'):Theory);

@@ -83,14 +83,19 @@ var Editing=((M,G,R)=>{
     ensure(graph.status==='derived',graph.reason);
     const b=G.bounds(d);ensure(b,'Place something on the drawing first.');
     const m=d.math,geo=d.geometry.nodes;
-    const pitch=Math.max(142,...Object.values(geo).map(b=>b.width+38));
+    // A crossing spans two lanes. Its width is already the lane pitch.
+    // Treating it as a one-lane box adds needless horizontal kinks.
+    const braids=m.nodes.filter(n=>n.kind==='braid');
+    const allBraids=braids.length>0&&!m.nodes.some(n=>n.kind==='box');
+    const pitch=Math.max(allBraids?86:130,...m.nodes.map(n=>geo[n.id].width+(n.kind==='box'?34:0)));
     const rows=graph.layers.map(group=>({group,height:Math.max(...group.map(s=>geo[s.id].height))}));
-    const gap=86,h=rows.length?rows.reduce((a,r)=>a+r.height+gap,0)+gap:215;
+    const gap=allBraids?36:76,margin=allBraids?64:82;
+    const h=rows.length?rows.reduce((a,r)=>a+r.height,0)+gap*(rows.length-1)+2*margin:215;
     const adjustments=[];
     const x=(i,n)=>b.x+(i-(n-1)/2)*pitch;
     function line(ids,y){ids.forEach((k,i)=>adjustments.push(move(k,x(i,ids.length),y)));}
     let y=b.y-h/2;
-    line(m.inputs,y);
+    line(m.inputs,y);y+=margin-gap;
     let width=m.inputs.length;
     for(const row of rows){
       y+=gap+row.height/2;

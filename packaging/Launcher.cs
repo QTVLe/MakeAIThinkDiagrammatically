@@ -10,8 +10,8 @@ using System.Windows.Forms;
 [assembly:AssemblyTitle("Weave")]
 [assembly:AssemblyProduct("Weave")]
 [assembly:AssemblyDescription("Local string diagram workspace")]
-[assembly:AssemblyVersion("2.10.0.0")]
-[assembly:AssemblyFileVersion("2.10.0.0")]
+[assembly:AssemblyVersion("3.0.0.0")]
+[assembly:AssemblyFileVersion("3.0.0.0")]
 
 public sealed class WeaveWindow : Form {
     const string Address = "http://127.0.0.1:43128/";
@@ -31,7 +31,7 @@ public sealed class WeaveWindow : Form {
 
     public WeaveWindow(bool manualStart) {
         manual = manualStart;
-        Text = "Weave 2.10 Lab";
+        Text = "Weave 3.0";
         Icon = Icon.ExtractAssociatedIcon(typeof(WeaveWindow).Assembly.Location);
         SuspendLayout();
         StartPosition = FormStartPosition.CenterScreen;
@@ -49,7 +49,7 @@ public sealed class WeaveWindow : Form {
             Bounds=new Rectangle(25,23,42,42) };
         Controls.Add(logo);
         Caption("Weave",74,19,150,44,22,true,ink);
-        Caption("2.10 LAB",301,31,152,25,9,true,muted).TextAlign=ContentAlignment.MiddleRight;
+        Caption("3.0",301,31,152,25,9,true,muted).TextAlign=ContentAlignment.MiddleRight;
         Line(83);
         lamp = Caption("●",26,99,22,27,12,false,green);
         status = Caption("Starting your local workspace…",51,99,413,27,12,true,ink);
@@ -64,7 +64,7 @@ public sealed class WeaveWindow : Form {
         var quit=ActionButton("Quit Weave",320,371,136,38,false);
         open.Click += delegate {
             if(ready) Browse(Address);
-            else Browse(Path.Combine(root,"Offline","Weave-Lab.html"));
+            else Browse(Path.Combine(root,"Offline","Weave-3.0.html"));
         };
         demo.Click += delegate { Rehearse(); };
         copy.Click += delegate {
@@ -147,7 +147,7 @@ public sealed class WeaveWindow : Form {
         Note(hint);
         demo.Enabled=copy.Enabled=false;
         open.Text="Open offline editor";
-        open.Enabled=File.Exists(Path.Combine(root,"Offline","Weave-Lab.html"));
+        open.Enabled=File.Exists(Path.Combine(root,"Offline","Weave-3.0.html"));
     }
     void StartRoom() {
         try {
@@ -162,7 +162,7 @@ public sealed class WeaveWindow : Form {
                     open.Focus();
                     if(!manual)Browse(Address);
                 });
-                if(e.Data=="WEAVE_ERROR PORT")Ui(delegate { Fail("Port 43128 is busy. Close any other copy of Weave 2.10 and restart, or use the offline editor."); });
+                if(e.Data=="WEAVE_ERROR PORT")Ui(delegate { Fail("Port 43128 is busy. Close any other copy of Weave 3.0 and restart, or use the offline editor."); });
                 if(e.Data=="WEAVE_ERROR ACCESS")Ui(delegate { Fail("Check that Windows can save data in your local profile. You can still use the offline editor."); });
             };
             host.Exited+=delegate { Ui(delegate { Fail("Extract the entire ZIP to a local folder. If it still won't start, see Quick start for recovery options."); }); };

@@ -25,7 +25,14 @@ const commands={
   move:object({id:str,...coord},['id','x','y']),
   pull:object({id:str,t:{type:'number',exclusiveMinimum:0,exclusiveMaximum:1,description:'Material position from 0 at source to 1 at target.'},dx:num,dy:num,radius:{type:'number',minimum:.05,maximum:1}},['id','t','dx','dy']),
   reshape:object({id:str,bends:{...array(array(num)),description:'Empty for a smooth reset, or 47 [dx,dy] material offsets at i/48.'}},['id','bends']),
+  position_state:object({id:str,wire:str,side:{enum:['left','right']},order:{...array(str),description:'Provide either wire and side to place a zero-input box beside a live strand, or a complete initial row including that box.'}},['id']),
+  order_sources:object({order:{...array(str),description:'All input boundary IDs in order, interleaved with every zero-input box without a pivot. Explicit initial tensor row for multiple states or scalars.'}},['order']),
   place_state:object({id:str,at:{type:['integer','null'],minimum:0,description:'Number of ordered inputs to the left of a zero-input state on the initial frontier. Null clears placement.'}},['id','at']),
+  bend_wire:object({wire:str,mode:{enum:['cup','cap','snake']},side:{enum:['left','right']},span:{type:'number',minimum:60,maximum:240}},['wire','mode','side']),
+  set_structures:object({structure:object({format:{const:'weave-structures/1'},dagger:{type:'boolean'},pivotal:{type:'boolean'},twist:{enum:['none','balanced','ribbon']},unitaryTwist:{type:'boolean'}},['format','dagger','pivotal','twist','unitaryTwist'])},['structure']),
+  dagger:object({}),
+  define_map:object({kind:{enum:['twist','pivotal','adjoint']},objects:array(str),generator:str},['kind']),
+  decorate:object({kind:{enum:['twist','pivotal']},wire:str,inverse:{type:'boolean'}},['kind','wire']),
   flip:object({id:str},['id']),
   types:object({id:str,types:array(str)},['id','types']),
   style:object({id:str,label:str,color:str},['id']),
@@ -38,17 +45,27 @@ const demoCommand={oneOf:[...commandSchema.oneOf,object({type:{const:'apply_rule
 const tools=[];
 const slot=process.env.WEAVE_ADVICE_SLOT;
 const inspectOnly=slot!==undefined||process.env.WEAVE_INSPECT_ONLY==='1';
-const adviceTools=['get_diagram','get_selection','find_rewrites'];
+const visualAdvice=slot!==undefined&&process.env.WEAVE_ADVICE_VIEW==='1';
+const adviceTools=['get_diagram','get_selection','find_rewrites',...(visualAdvice?['get_verification','get_canvas']:[])];
 function register(name,description,properties={},required=[],readOnly=true){
   if(inspectOnly&&(!readOnly||!adviceTools.includes(name)))return;
+  if(visualAdvice&&name==='get_canvas'){
+    description='One approved diagram-only image of this exact live revision with its typed term. Request just once.';
+    properties={revision,framing:{const:'fit'}};
+  }
+  if(visualAdvice&&name==='get_verification')required=['revision'];
   tools.push({name,description,inputSchema:object(properties,required),annotations:{readOnlyHint:readOnly,openWorldHint:false}});
 }
 register('get_diagram','Read current revision, ordered graph, human selection, type and drawing issues. Set geometry to include positions and bends.',{geometry:{type:'boolean'}});
+register('get_canvas','Request a PNG plus the typed term and selection at this revision. Requires the human to enable diagram images in the AI panel. Optional proposal ID renders an unapplied preview. The default fits the diagram. No desktop capture.',{revision,framing:{enum:['fit','viewport']},proposal:str},['revision']);
+register('get_verification','Read the same revision as the canvas. Returns the independent typed term, signature, drawing warnings, selection, last proof step and any pending proposal. A typed term alone asserts no equality.',{revision});
+register('get_proof','Return a replayable certificate and audit for the uninterrupted proof ending at this revision. Optionally specify fromRevision, the revision before the first move. Geometry is allowed. Construction interrupts a proof.',{revision,fromRevision:revision},['revision']);
+register('check_proof','Recheck a weave-proof/1, weave-separation/1 or weave-model/1 certificate without editing. Inspect valid, scope, changed assumptions, atStart, atEnd and appliesToDrawing. Never treats an assumption as a free theorem.',{revision,proof:{type:'object'}},['revision','proof']);
 register('get_theory','Read object IDs, labels, colors, typed generators, crossing convention and userTheory.rules. Only explicit axiom steps use those assumptions.');
 register('get_selection','Read human selection, cursor, viewport, agent highlights and gesture status.');
 register('get_geometry','Read centers, dimensions, material offsets and all port positions in canvas coordinates.');
 register('get_history','Read recent actors, revision numbers, edit classifications and local justifications.',{limit:{type:'integer',minimum:1,maximum:180}});
-register('edit_diagram','Submit ordered atomic commands. For add, a box needs generator, boundary needs object and braid needs types [left,right] and sign ±1. Coordinates are centers. New IDs start with a letter, followed by letters, digits, _ or -. Re-read after any stale or busy response.',
+register('edit_diagram','Submit ordered atomic commands. Use set_structures separately with human approval, dagger to form the adjoint, define_map to create components or decorate to insert on a wire. A construction starts a new calculation. For add, a box needs generator, boundary needs object and braid needs types [left,right] and sign ±1. Coordinates are centers. New IDs start with a letter, followed by letters, digits, _ or -. Re-read after any stale or busy response.',
   {...editFields,commands:{...array(commandSchema),minItems:1}},['revision','commands'],false);
 register('find_rewrites','List checked local transformations. An optional selection of occurrence or wire IDs restricts the results.',{ids:array(str)});
 register('apply_rewrite','Apply a current checked rewrite by the exact ID returned from find_rewrites. Always rechecked before committing.',{...editFields,id:str},['revision','id'],false);
@@ -56,7 +73,8 @@ register('capture_rule_side','Capture a supported region with ordered typed boun
 register('find_rule_matches','Return exact ordered occurrences of a user axiom in one direction. Optionally restrict to selected ids. Ask the human to choose if ambiguous.',{ruleId:str,direction,ids:array(str)},['ruleId','direction']);
 register('define_rule','Propose adding a literal typed user axiom. Requires browser review, including in direct mode. Use capture_rule_side to obtain the two sides.',{revision,rule,message},['revision','rule'],false);
 register('apply_rule','Replace one occurrence from find_rule_matches, with user axiom provenance. Re-read after every step. No automatic iteration.',{...editFields,...matchFields},['revision','ruleId','direction','match'],false);
-register('compare_diagrams','Compare the live drawing or optional source with a target Weave document. Returns equal with a witness, or unknown. Use full weave/1 documents, e.g. get_diagram(geometry=true).document. Free braided theory only.',{source:{type:'object'},target:{type:'object'}},['target']);
+register('compare_in_theory','Check equality under all current user axioms. Uses free proofs, one exact substitution or a separating small scalar model. No successful witness means unknown. Supply full Weave documents.',{revision,source:{type:'object'},target:{type:'object'}},['revision','target']);
+register('compare_diagrams','Compare the live drawing or optional source with a target Weave document. Returns equal, disproved with a separating invariant, or unknown. Use full weave/1 documents, e.g. get_diagram(geometry=true).document. Structural laws only. User equations require compare_in_theory. Supply revision when comparing with the live board.',{revision,source:{type:'object'},target:{type:'object'}},['target']);
 register('animate_transformation','Prepare a revision-checked sequence. Each step has either a rewrite ID or atomic commands, optional highlights, cursor, message, duration and pause in milliseconds. Human gestures interrupt the sequence.',
   {...editFields,steps:{...array(object({rewrite:str,commands:array(demoCommand),ids:array(str),cursor:object(coord,['x','y']),message,duration:{type:'integer',minimum:100,maximum:6000},pause:{type:'integer',minimum:0,maximum:15000}})),minItems:1,maxItems:40}},['revision','steps'],false);
 register('stop_animation','Stop the shared demonstration without undoing any committed step.',{revision},['revision'],false);
@@ -86,8 +104,8 @@ async function processMessage(m) {
   switch(m.method){
     case 'initialize':
       result={protocolVersion:versions.includes(m.params?.protocolVersion)?m.params.protocolVersion:versions[0],
-        capabilities:{tools:{listChanged:false}},serverInfo:{name:'weave',version:'2.0.0'},
-        instructions:inspectOnly?'Read-only advice session. Inspect get_diagram, get_selection and find_rewrites. Return a recommendation to the user. No write or preview tools are available.':'Start with get_diagram. Use stable occurrence IDs and explicit signed braids. Check humanGesture and revision. Use previews unless directed to edit. Read get_diagram again after approval.'};break;
+        capabilities:{tools:{listChanged:false}},serverInfo:{name:'weave',version:'3.0.0'},
+        instructions:inspectOnly?'Read-only advice session. Inspect '+adviceTools.join(', ')+'. Return a recommendation to the user. No write or preview tools are available.':'Start with get_diagram and get_verification. If opted in, get_canvas returns an image of that revision. Inspect get_proof for checked chains. Use stable occurrence IDs and explicit signed braids. Check humanGesture and revision. Use previews unless directed to edit. Read get_diagram again after approval.'};break;
     case 'ping':result={};break;
     case 'tools/list':result={tools};break;
     case 'tools/call':{
@@ -99,7 +117,13 @@ async function processMessage(m) {
         for(const k of Object.keys(args))if(!Object.hasOwn(schema.properties,k))throw Error('Unsupported argument '+k);
         for(const k of schema.required)if(!Object.hasOwn(args,k))throw Error('Missing '+k);
         const value=await request({...args,op:name});
-        result={content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value,isError:false};
+        const content=[];
+        if(name==='get_canvas'){
+          const {png}=value;delete value.png;
+          content.push({type:'image',mimeType:'image/png',data:png});
+        }
+        content.push({type:'text',text:JSON.stringify(value)});
+        result={content,structuredContent:value,isError:false};
       }catch(e){result={content:[{type:'text',text:e.message}],isError:true};}
       break;
     }

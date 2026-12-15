@@ -92,22 +92,25 @@ var Theory=((M,G)=>{
   }
   function library(d){
     const t=theory(d);
-    return clone({format:libraryFormat,name:t.name,objects:d.math.objects.map(o=>({id:o.id,label:label(d,o.id),color:M.color(d,o.id)})),
-      generators:d.math.generators.map(g=>({id:g.id,label:label(d,g.id),inputs:g.inputs,outputs:g.outputs})),rules:t.rules});
+    return clone({format:libraryFormat,name:t.name,...(d.math.structure?{structure:d.math.structure}:{}),objects:d.math.objects.map(o=>({id:o.id,...(o.dual?{dual:o.dual}:{}),label:label(d,o.id),color:M.color(d,o.id)})),
+      generators:d.math.generators.map(g=>({id:g.id,...(g.bend?{bend:g.bend}:{}),...(g.op?{op:g.op}:{}),label:label(d,g.id),inputs:g.inputs,outputs:g.outputs})),rules:t.rules});
   }
   function readLibrary(data){
-    fields(data,['format','name','objects','generators','rules'],'theory library');
+    fields(data,['format','name','objects','generators','rules',...(Object.hasOwn(data,'structure')?['structure']:[])],'theory library');
     ensure(data.format===libraryFormat,'Expected '+libraryFormat+'.');
     ensure(Array.isArray(data.objects)&&Array.isArray(data.generators),'Invalid signature lists.');
     const cs=[];
-    for(const o of data.objects){fields(o,['id','label','color'],'object');ensure(typeof o.color==='string','Invalid color');cs.push({type:'object',...o});}
-    for(const g of data.generators){fields(g,['id','label','inputs','outputs'],'generator');cs.push({type:'generator',...g});}
-    const d=M.apply(M.blank('Untitled'),cs);
+    for(const o of data.objects){fields(o,['id','label','color',...(o.dual?['dual']:[])],'object');ensure(typeof o.color==='string','Invalid color');cs.push({type:'object',...o});}
+    for(const g of data.generators){fields(g,['id','label','inputs','outputs',...(g.bend?['bend']:[]),...(g.op?['op']:[])],'generator');cs.push({type:'generator',...g});}
+    const base=M.blank('Untitled');
+    if(Object.hasOwn(data,'structure'))base.math.structure=clone(data.structure);
+    const d=M.apply(base,cs);
     d.theory=clone({format:theoryFormat,name:data.name,rules:data.rules});
     return validate(d);
   }
   function blankLike(d,title='Untitled',withTheory=true){
     const t=M.blank(title);
+    if(d.math.structure)t.math.structure=clone(d.math.structure);
     t.math.objects=clone(d.math.objects);t.math.generators=clone(d.math.generators);
     t.geometry.labels=clone(d.geometry.labels);
     if(withTheory&&d.theory)t.theory=clone(d.theory);
@@ -115,6 +118,7 @@ var Theory=((M,G)=>{
   }
   function mergeLibrary(d,data){
     const source=readLibrary(data),cs=[];
+    ensure(!source.math.structure||matchesBasis(source.math.structure,d.math.structure),'Review the different structures by opening this as a new board.');
     for(const [kind,list] of [['object',source.math.objects],['generator',source.math.generators]])for(const def of list){
       const old=d.math[kind+'s'].find(x=>x.id===def.id);
       if(old)ensure(same(old,def)&&label(d,old.id)===label(source,old.id),'A symbol ID means something different in this theory. Open as a new board instead.');
@@ -458,9 +462,11 @@ var Theory=((M,G)=>{
     const left=side(r.left),right=side(r.right);
     const generators=[...used].sort().map(id=>{
       const g=M.generator(d,id);
-      return {id,inputs:[...g.inputs],outputs:[...g.outputs]};
+      return {id,inputs:[...g.inputs],outputs:[...g.outputs],...(g.bend?{bend:g.bend}:{}),...(g.op?{op:g.op}:{})};
     });
-    return {format:basisFormat,ruleFormat:r.format,ruleId:r.id,left,right,generators};
+    const structured=d.math.generators.some(g=>g.op||g.bend)||d.math.objects.some(o=>o.dual)||d.math.structure;
+    const extra=structured?{environment:(typeof module==='object'?require('./verification.js'):Verification).signature(d.math)}:{};
+    return {format:basisFormat,ruleFormat:r.format,ruleId:r.id,left,right,generators,...extra};
   }
   // Compare only against a freshly derived, shallow schema. No hash or
   // editable name can confer authority, even if a recording is hand-edited.
@@ -496,22 +502,60 @@ var Theory=((M,G)=>{
     if(c.type==='merge_theory')return mergeLibrary(d,c.library);
     const a=clone(d),m=a.math;
     if(c.type==='edit_generator'){
-      const gen=M.generator(a,c.id);
-      ensure(gen,'Unknown generator.');
+      let gen=M.generator(a,c.id);
+      ensure(gen&&!gen.bend&&!gen.op,'Structural maps have fixed signatures.');
       checkTypes(a,c.inputs);checkTypes(a,c.outputs);
-      const changed=!same(gen.inputs,c.inputs)||!same(gen.outputs,c.outputs);
+      const changed=!same(gen.inputs,c.inputs)||!same(gen.outputs,c.outputs)||
+        ['inputs','outputs'].some(key=>c.slots?.[key]?.some((old,j)=>old!==j));
       if(changed){
-        ensure(!theory(a).rules.some(r=>[r.left,r.right].some(side=>side.steps.some(op=>op.generator===gen.id))),
-          'This signature is used in an equation. Duplicate the generator or remove its rule first.');
+        const bound=m.generators.some(g=>g.op?.of===gen.id)||theory(a).rules.some(r=>[r.left,r.right].some(side=>side.steps.some(op=>op.generator===gen.id)));
         const ids=new Set(m.nodes.filter(n=>n.generator===gen.id).map(n=>n.id));
-        for(const w of m.wires)for(const [side,ts] of [['from',c.outputs],['to',c.inputs]]){
-          const [k,i]=w[side];
-          if(ids.has(k))ensure(i<ts.length,'A connected port would be removed. Disconnect it first or duplicate the generator.');
+        if(bound){
+          // Equations keep their old, literal generator and its stable ID.
+          // Every visible occurrence migrates together to the edited symbol.
+          ensure(symbol(c.newId)&&!M.generator(a,c.newId),'A referenced equation needs a distinct generator ID for the edited signature.');
+          let i=1,name;
+          const base=label(a,c.id).slice(0,44);
+          do{name=base+' (original'+(i===1?'':' '+i)+')';i++;}while(m.generators.some(x=>label(a,x.id)===name)||name===c.label);
+          a.geometry.labels[c.newId]=clone(a.geometry.labels[c.id]);
+          a.geometry.labels[c.id].label=name;
+          gen={...clone(gen),id:c.newId};m.generators.push(gen);
+          for(const id of ids)node(a,id).generator=c.newId;
         }
+        const dropped=new Set();
+        for(const [side,key] of [['from','outputs'],['to','inputs']]){
+          const old=gen[key],next=c[key];
+          const slots=c.slots?.[key]??next.map((_,j)=>j<old.length?j:null);
+          const used=slots.filter(i=>i!==null);
+          ensure(slots.length===next.length&&new Set(used).size===used.length&&used.every(i=>Number.isSafeInteger(i)&&i>=0&&i<old.length),'Bad port correspondence.');
+          for(const w of m.wires){
+            const [k,i]=w[side];if(!ids.has(k))continue;
+            const j=slots.indexOf(i);
+            if(j<0)dropped.add(w.id);
+            else w[side]=[k,j];
+          }
+        }
+        m.wires=m.wires.filter(w=>{
+          if(!dropped.has(w.id))return true;
+          delete a.geometry.wires[w.id];return false;
+        });
+        if(m.initialRow&&ids.size&&(!gen.inputs.length!==!c.inputs.length))M.clearPositions(m);
         gen.inputs=clone(c.inputs);gen.outputs=clone(c.outputs);
-        if(gen.inputs.length||!gen.outputs.length)for(const id of ids)delete node(a,id).sourceAt;
+        for(const id of ids){
+          if(gen.inputs.length||!gen.outputs.length)delete node(a,id).sourceAt;
+          if(gen.inputs.length)delete node(a,id).pivot;
+        }
       }
-      return M.apply(a,{type:'style',id:c.id,label:c.label});
+      const result=M.apply(a,{type:'style',id:gen.id,label:c.label});
+      if(changed)for(const n of result.math.nodes.filter(n=>n.generator===gen.id)){
+        for(const port of M.ports(result,n)){
+          const t=M.tip(result,port.side,port.p);if(!t)continue;
+          const p=G.port(result,port.side,port.p);
+          t.n.object=port.type;
+          Object.assign(result.geometry.nodes[t.n.id],{x:p.x,y:p.y+(port.side==='to'?-40:40)});
+        }
+      }
+      return result;
     }
     if(c.type==='delete_symbol'){
       const obj=m.objects.find(o=>o.id===c.id),gen=M.generator(a,c.id);

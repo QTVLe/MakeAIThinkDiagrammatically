@@ -11,10 +11,11 @@ function run(args,env={}){
   if(result.stdout)log(result.stdout.trim());
   if(result.stderr)log(result.stderr.trim());
   if(result.error)log(result.error.message);
-  if(result.status!==0)failed++;
+  if(result.status!==0){failed++;log('Failed command · node '+args.join(' '));}
 }
-run(['--test','tests/model.test.cjs','tests/theory.test.cjs','tests/block.test.cjs','tests/state.test.cjs','tests/assembly.test.cjs','tests/advice.test.cjs','tests/inbox.test.cjs','tests/provenance.test.cjs']);
-for(const name of ['playtest','playground','layout','studio','lessons','theory','library','reference','block','state','equations','axiom-motion','collaboration','axioms','review','proofs','replay','timeline','presentation','examples','sketchbook','workshop','advice','inbox','provenance'])run([`tests/${name}.cjs`]);
+run(['--test','tests/kernel.test.cjs','tests/structures.test.cjs','tests/model.test.cjs','tests/theory.test.cjs','tests/block.test.cjs','tests/state.test.cjs','tests/assembly.test.cjs','tests/advice.test.cjs','tests/inbox.test.cjs','tests/provenance.test.cjs']);
+run(['tests/certificates.cjs']);
+for(const name of ['playtest','playground','strands','structures','pen','layout','studio','lessons','theory','library','reference','block','state','anchor','equations','axiom-motion','collaboration','canvas','models','contrast','vision','axioms','review','proofs','replay','timeline','presentation','examples','sketchbook','workshop','advice','inbox','provenance'])run([`tests/${name}.cjs`]);
 if(process.platform==='win32'){
   run(['tests/launch.cjs',...(process.argv.includes('--bundled')?['--bundled']:[])]);
   const edge=path.join(process.env['ProgramFiles(x86)']||process.env.ProgramFiles,'Microsoft','Edge','Application','msedge.exe');

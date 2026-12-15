@@ -15,16 +15,17 @@ const Portable=(()=>{
     const fields=(obj,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(obj,k)).map(k=>[k,obj[k]]));
     const m=d.math,g=d.geometry;
     const math={
-      objects:m.objects.map(({id})=>({id})),
-      generators:m.generators.map(({id,inputs,outputs})=>({id,inputs,outputs})),
-      nodes:m.nodes.map(n=>fields(n,['id','kind',...(n.kind==='box'?['generator','sourceAt']:n.kind==='braid'?['types','sign']:['object'])])),
+      ...fields(m,['structure','initialRow']),
+      objects:m.objects.map(o=>fields(o,['id','dual'])),
+      generators:m.generators.map(g=>fields(g,['id','inputs','outputs','bend','op'])),
+      nodes:m.nodes.map(n=>fields(n,['id','kind',...(n.kind==='box'?['generator','sourceAt','pivot']:n.kind==='braid'?['types','sign']:['object'])])),
       wires:m.wires.map(({id,from,to})=>({id,from,to})),
       inputs:m.inputs,outputs:m.outputs
     };
     const mapEntries=(items,table,keys)=>Object.fromEntries(items.map(({id})=>[id,fields(table[id],keys)]));
     const geometry={
-      labels:mapEntries([...m.objects,...m.generators],g.labels,['label','color']),
-      nodes:mapEntries(m.nodes,g.nodes,['x','y','width','height']),
+      labels:mapEntries([...m.objects,...m.generators],g.labels,['label','color','curve']),
+      nodes:mapEntries(m.nodes,g.nodes,['x','y','width','height','tip']),
       wires:mapEntries(m.wires,g.wires,['bends'])
     };
     // Theory.validate enforces an exact declarative schema at every level.
@@ -86,7 +87,7 @@ const Portable=(()=>{
           .replace('__WEAVE_'+'RELEASE_SOURCE__',()=>source)
           .replace('__WEAVE_'+'DRAWING_DATA__',()=>payload);
         const title=board.title.replace(/[<>:"/\\|?*\x00-\x1F\u202a-\u202e\u2066-\u2069]/g,'_');
-        download(page,include?'Weave-Lab - '+title+'.html':'Weave-Lab.html','text/html;charset=utf-8');
+        download(page,include?'Weave-3.0 - '+title+'.html':'Weave-3.0.html','text/html;charset=utf-8');
         if(include)exported(board);
         dialog.close();
         message('Copy prepared. Send the downloaded HTML file to share it.',4900);

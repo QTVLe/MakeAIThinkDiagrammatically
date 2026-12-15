@@ -32,9 +32,9 @@ var View=((M,G)=>{
   }
   function palette(d) {
     document.querySelector('#objects').innerHTML=d.math.objects.map(({id:k})=>
-      `<div class="object tile"><button data-place="identity" data-id="${k}" title="Drag an identity wire for ${escape(M.label(d,k))}"><span class="swatch" style="background:${M.color(d,k)}"></span><em>${escape(M.label(d,k))}</em></button>
-       <button data-act="editSymbol" data-id="${k}" title="Edit object or place a boundary" aria-label="Edit ${escape(M.label(d,k))}">${icon('more',15)}</button></div>`).join('')||'<p>Define an object to color your wires.</p>';
-    document.querySelector('#morphisms').innerHTML=d.math.generators.map(a=>
+      `<div class="object tile"><button data-place="identity" data-id="${k}" title="Drag an identity wire for ${escape(M.label(d,k))}"><span class="swatch strandSwatch" style="background:${M.color(d,k)}"></span><em>${escape(M.label(d,k))}</em></button>
+       <button data-act="editSymbol" data-id="${k}" title="Edit label and strand color" aria-label="Edit ${escape(M.label(d,k))}">${icon('more',15)}</button></div>`).join('')||'<p>Define an object to color your wires.</p>';
+    document.querySelector('#morphisms').innerHTML=d.math.generators.filter(a=>!a.bend).map(a=>
       `<div class="morphism tile"><button data-place="box" data-id="${a.id}" title="${escape(M.label(d,a.id))} · ${escape(M.nameList(d,a.inputs))} → ${escape(M.nameList(d,a.outputs))}">
        <em class="miniBox">${escape(M.label(d,a.id))}</em><span class="sig">${types(d,a.inputs)} <span>→</span> ${types(d,a.outputs)}</span></button>
        <button data-act="editSymbol" data-id="${a.id}" aria-label="Edit ${escape(M.label(d,a.id))}" title="Edit morphism">${icon('more',15)}</button></div>`).join('')||'<p>Add your first generator.</p>';
@@ -44,10 +44,10 @@ var View=((M,G)=>{
     const {math:m,geometry:g}=d,sel=new Set(selected),marked=new Set(ai);
     const wires=[],nodes=[],labels=[],ports=[],warnings=[];
     const open=new Set(report.open.map(p=>M.portKey(p.side,p.p)));
-    const stroke=(path,color,width,other='')=>`<path d="${path}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none" ${other}/>`;
+    const stroke=(path,color,width,other='')=>`<path d="${path}" stroke="${color}" stroke-width="${width}" stroke-linecap="${other.includes('class="bridge"')?'butt':'round'}" stroke-linejoin="round" fill="none" ${other}/>`;
     for(const w of m.wires) {
       const ps=G.points(d,w),c=M.color(d,M.portType(d,'from',w.from));
-      const path=g.wires[w.id].bends.length?G.path(ps):G.simple(ps[0],ps.at(-1));
+      const path=G.path(ps);
       const bad=report.badWires.has(w.id);
       wires.push(`<g class="wire ${sel.has(w.id)?'selected':''}" data-key="${w.id}">
         ${marked.has(w.id)?stroke(path,'#b89aff',21,'opacity=".55"'):''}
@@ -61,27 +61,38 @@ var View=((M,G)=>{
       let body='';
       if(M.boundary(n)){
         const c=M.color(d,n.object),s=n.kind==='input'?-1:1;
-        body=`<rect x="-26" y="${s<0?-43:1}" width="52" height="42" rx="10" stroke="${accent}" stroke-width="1.5" class="boundaryBack" fill="#fff"/>
-          <text class="math" x="0" y="${s<0?-16:35}" fill="${c}" text-anchor="middle" font-size="24">${escape(M.label(d,n.object))}</text>
-          <circle r="6" fill="${c}"/>`;
+        body=`<circle r="13" stroke="${accent}" stroke-width="2" class="boundaryBack" fill="transparent"/><rect x="-22" y="${s<0?-43:1}" width="44" height="42" fill="transparent"/>
+          ${b.tip&&!isSelected?'':`<text class="math" x="0" y="${s<0?-16:35}" fill="${c}" text-anchor="middle" font-size="24">${escape(M.label(d,n.object))}</text>`}
+          <circle r="4.5" fill="${c}"/>`;
+      } else if(Duals.curve(d,n)){
+        const map=M.signature(d,n),cup=Duals.curve(d,n)==='cup',side=cup?1:-1;
+        const span=(w-40)/2,edge=side*h/2,top=-side*h*.67;
+        const col=M.color(d,(cup?map.outputs:map.inputs)[0]);
+        const curve='M'+(-span)+' '+edge+' C'+(-span)+' '+top+' '+span+' '+top+' '+span+' '+edge;
+        const t=M.label(d,n.generator);
+        body='<title>'+escape(t)+' · '+(map.bend?'structural turn':'ordinary generator')+'</title>'+
+          (marked.has(k)?stroke(curve,'#b89aff',21,'opacity=".55"'):'')+
+          stroke(curve,col,18,'class="turnHalo" opacity="'+(isSelected?'.25':'0')+'"')+
+          stroke(curve,col,5.5,'class="turnStroke"')+stroke(curve,'transparent',19)+
+          (map.bend?'':'<text class="math turnLabel" x="0" y="'+(side*9+5)+'" font-size="18" fill="#354355" text-anchor="middle">'+escape(t)+'</text>');
       } else if(n.kind==='box') {
         const t=M.label(d,n.generator);
         body=`<rect class="box" x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="white" rx="13" stroke="${isSelected||marked.has(k)?accent:'#354355'}" stroke-width="${isSelected?2.7:1.8}" filter="url(#shadow)"/>
           <text class="math" x="0" y="10" font-size="34" text-anchor="middle" fill="#17253d">${escape(t)}</text>`;
       } else {
-        const curves=[0,1].map(i=>G.simple(G.port(d,'to',[k,i]),G.port(d,'from',[k,1-i])));
+        const curves=[0,1].map(i=>G.path(G.strand(d,n,i)));
         const over=n.sign===1?0:1,under=1-over;
         const rail=i=>stroke(curves[i],M.color(d,n.types[i]),5.5);
         body=`<rect x="${-w/2-11}" y="${-h/2-10}" width="${w+22}" height="${h+20}" fill="transparent" stroke="${accent}" stroke-width="1.5" stroke-dasharray="5 5" class="braidBack" rx="15"/>
           <g transform="translate(${-b.x} ${-b.y})">${rail(under)}${stroke(curves[over],'#fafbfd',18,'class="bridge" pathLength="100" stroke-dasharray="0 32 36 32"')}${rail(over)}</g>
-          <circle r="25" fill="transparent"/><g class="sign" transform="translate(${w/2+30},0)"><circle r="15" fill="white" stroke="#d9dfeb"/><text x="0" y="5" text-anchor="middle" font-size="16" fill="#42506a">${n.sign===1?'+':'−'}</text></g>`;
+          <circle r="25" fill="transparent"/><g class="sign" transform="translate(${w/2+30},0)"><rect x="-21" y="-14" width="42" height="28" rx="14" fill="white" stroke="#d9dfeb"/><text x="0" y="6" text-anchor="middle" font-family="Cambria Math, Georgia, serif" font-style="italic" font-size="20" fill="#42506a">β${n.sign===1?'':'<tspan dy="-8" font-size="12" font-style="normal">−1</tspan>'}</text></g>`;
       }
       nodes.push(`<g transform="translate(${b.x} ${b.y})" data-key="${k}" class="piece ${n.kind} ${isSelected?'selected':''} ${marked.has(k)?'marked':''}">
-        ${!M.boundary(n)&&marked.has(k)?`<rect x="${-w/2-12}" y="${-h/2-12}" width="${w+24}" height="${h+24}" fill="#efeaff" fill-opacity=".48" stroke="#9061dd" stroke-width="2" rx="18"/>`:''}${body}</g>`);
+        ${!M.boundary(n)&&!Duals.curve(d,n)&&marked.has(k)?`<rect x="${-w/2-12}" y="${-h/2-12}" width="${w+24}" height="${h+24}" fill="#efeaff" fill-opacity=".48" stroke="#9061dd" stroke-width="2" rx="18"/>`:''}${body}</g>`);
       for(const a of M.ports(d,n)){
         const p=G.port(d,a.side,a.p),key=M.portKey(a.side,a.p),free=open.has(key),c=M.color(d,a.type);
-        const hide=!free && (M.boundary(n)||n.kind==='braid') && !isSelected;
-        ports.push(`<g class="port ${free?'free':''} ${hide?'quiet':''}" data-port="${key}" data-owner="${k}" transform="translate(${p.x},${p.y})">
+        const hide=!free && (M.boundary(n)||n.kind==='braid'||Duals.curve(d,n)) && !isSelected;
+        ports.push(`<g class="port ${free?'free':''} ${M.tip(d,a.side,a.p)?'magnetic':''} ${hide?'quiet':''}" data-port="${key}" data-owner="${k}" transform="translate(${p.x},${p.y})">
           <title>${escape(M.label(d,a.type))} · ${free?'Tap or drag to connect':M.boundary(n)?'Drag to move':'Drag to reconnect'}</title>
           <circle r="${Math.max(12,10/scale)}" fill="transparent"/><circle class="portHalo" r="11" fill="${c}" opacity="0"/>
           <circle r="${free?6.4:4.8}" fill="${free?'white':c}" stroke="${free?c:'white'}" stroke-width="${free?2.6:1.8}" class="pin"/></g>`);

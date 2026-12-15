@@ -59,7 +59,7 @@ const assert=require('node:assert/strict'),{startBrowser,delay,fileURL}=require(
     }
     await click('#showPalette');await click('[data-place="box"][data-id="f"]');
     assert.equal(await ev('document.querySelector("#palette").hidden'),true);
-    await click(world(-205,0));assert.equal(await ev('s.doc.math.nodes.length'),8);
+    await click(world(-205,0));assert.equal(await ev('s.doc.math.nodes.length'),10);assert.equal(await ev('report.open.length'),0);
     assert.deepEqual(b.errors,[]);
     console.log('PASS Narrow layout lets a user place from the collapsible palette');
   }catch(e){console.error(e,b.errors);await screenshot('layout-failure');process.exitCode=1;}

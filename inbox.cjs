@@ -16,13 +16,13 @@ function fields(a,extra){
 // CLI discovery and login checks spawn local commands. Keep these checks off
 // the room's event loop so dragging, editing and cancellation remain available.
 if(!isMainThread&&workerData?.weaveCheck){
-  try{parentPort.postMessage({cfg:Codex.check(workerData.profile,workerData.slot)});}
+  try{parentPort.postMessage({cfg:Codex.check(workerData.profile,workerData.slot,workerData.visual)});}
   catch(e){parentPort.postMessage({error:e.message});}
 }
-function discover(profile,slot,signal){
+function discover(profile,slot,signal,visual){
   return new Promise((resolve,reject)=>{
     signal.throwIfAborted();
-    const worker=new Worker(__filename,{workerData:{weaveCheck:true,profile,slot}});
+    const worker=new Worker(__filename,{workerData:{weaveCheck:true,profile,slot,visual}});
     const stop=()=>{worker.terminate();reject(signal.reason);};
     signal.addEventListener('abort',stop,{once:true});
     worker.once('message',msg=>msg.cfg?resolve(msg.cfg):reject(Error(msg.error)));
@@ -33,29 +33,31 @@ function discover(profile,slot,signal){
     });
   });
 }
-async function runCodex({folder,slot,signal,onReady}){
+async function runCodex({folder,slot,signal,onReady,visual}){
   const profile=folder===path.join(__dirname,'.runtime')?null:folder;
-  const cfg=await discover(profile,slot,signal);
+  const cfg=await discover(profile,slot,signal,visual);
   signal.throwIfAborted();
   onReady(cfg.version);
   const work=path.join(__dirname,'.test-run');
   fs.mkdirSync(work,{recursive:true});
   const cwd=fs.mkdtempSync(path.join(work,'guest-'));
   try{
-    return await Codex.ask(cfg,Codex.request,cwd,()=>{},signal);
+    return await Codex.ask(cfg,visual?Codex.visualRequest:Codex.request,cwd,()=>{},signal);
   }finally{
     try{fs.rmdirSync(cwd);}catch{} // Only our own empty scratch directory.
   }
 }
 
 class Inbox{
-  constructor({room,folder,port,advisor=runCodex}){
+  constructor({room,folder,port,advisor=runCodex,images=null}){
+    this.images=images;
     this.room=room;this.folder=folder;this.port=port;this.advisor=advisor;
     this.items=new Map();
     this.running=null;
   }
   current(job){
     const r=this.room;
+    if(job.visual&&(this.images?.tab!==job.tab||r.access==='paused'))return false;
     return job.roomId===r.roomId&&job.revision===r.revision&&sameIds(job.selection,r.human.ids)&&!r.run&&!r.preview;
   }
   revoke(job){
@@ -81,7 +83,7 @@ class Inbox{
   }
   status(job){
     const {state,id,revision,reads,version,problem,note}=job;
-    return {state,id,revision,reads:[...reads],version,problem,...(state==='ready'?{note}:{})};
+    return {state,id,revision,visual:!!job.visual,canInclude:!!job.canInclude,reads:[...reads],version,problem,...(state==='ready'?{note}:{})};
   }
   owner(a){
     const job=this.items.get(a.client);
@@ -102,7 +104,7 @@ class Inbox{
       ensure(!this.items.has(a.client)||this.items.get(a.client).state!=='ready','Dismiss the previous advice first.');
       ensure(this.items.size<12||this.items.has(a.client),'There are too many outstanding requests. Close an earlier one.');
       const job={id:nonce(),roomId:r.roomId,revision:r.revision,selection:[...a.selection],
-        state:'consent',expires:Date.now()+120000,reads:[]};
+        state:'consent',tab:a.client,canInclude:this.images?.tab===a.client&&r.access!=='paused',expires:Date.now()+120000,reads:[]};
       this.items.set(a.client,job);
       return this.status(job);
     }
@@ -113,10 +115,13 @@ class Inbox{
       this.invalidate(job);this.items.delete(a.client);
       return {dismissed:true};
     }
-    ensure(a.op==='advice_start'&&a.consent==='ask-once','Confirm this request in the canvas first.');
+    const visual=a.consent==='ask-once-with-canvas';
+    ensure(a.op==='advice_start'&&(a.consent==='ask-once'||visual),'Confirm this request in the canvas first.');
+    if(visual)ensure(job.canInclude&&this.images?.tab===a.client&&r.access!=='paused','Enable diagram images in this tab before asking.');
     ensure(job.state==='consent'&&this.current(job),job.problem||'This confirmation has already been used.');
     r.checkRevision(a.revision);
     ensure(!this.running&&!r.busy,'Finish the current request or edit first.');
+    job.visual=visual;
     job.state='checking';job.expires=Date.now()+300000;
     job.controller=new AbortController();
     this.running=job;
@@ -135,11 +140,11 @@ class Inbox{
         ensure(this.current(job),expired);
         job.state='asking';job.version=version;
       };
-      const {note,seen}=await this.advisor({folder:this.folder,slot,signal,onReady});
+      const {note,seen}=await this.advisor({folder:this.folder,slot,signal,onReady,visual:job.visual});
       signal.throwIfAborted();
       ensure(this.current(job),expired);
-      ensure(Codex.only.every(tool=>job.reads.includes(tool)&&seen.some(a=>a.tool===tool&&a.status==='completed'&&!a.error)),
-        'Weave could not confirm all three reads. No recommendation was accepted.');
+      ensure(Codex.reads(job.visual).every(tool=>job.reads.includes(tool)&&seen.some(a=>a.tool===tool&&a.status==='completed'&&!a.error)),
+        'Weave could not confirm the approved inspection. No recommendation was accepted.');
       Advice.check(note,job.roomId,job.revision,job.selection);
       Advice.find(note,this.room.doc,Rules);
       job.note=note;job.state='ready';
@@ -160,12 +165,27 @@ class Inbox{
       if(this.running===job)this.running=null;
     }
   }
-  read(a){
+  async read(a){
     this.refresh();
     const job=this.running,r=this.room;
     ensure(job?.key&&job.state==='asking'&&this.current(job),expired);
     ensure(!r.busy,'A human is moving the drawing. Please wait.');
-    ensure(Codex.only.includes(a.op),'This advice credential allows only three reads.');
+    ensure(Codex.reads(job.visual).includes(a.op),job.visual?'Only the approved inspection tools are available.':'This advice credential allows only three reads.');
+    if(a.op==='get_verification'||a.op==='get_canvas'){
+      const image=a.op==='get_canvas';
+      const fields=image?['op','revision','framing']:['op','revision'];
+      ensure(Object.keys(a).every(k=>fields.includes(k)),'Unsupported inspection argument.');
+      ensure(a.revision===job.revision,'Use the exact approved revision.');
+      if(image){
+        ensure(a.framing===undefined||a.framing==='fit','Only the fitted diagram was approved.');
+        ensure(!job.sentImage,'A request can receive one image only.');
+        job.sentImage=true;
+      }
+      const result=image?await this.images.read({revision:job.revision,framing:'fit'}):r.handle(a,'ai');
+      ensure(this.running===job&&job.key&&job.state==='asking'&&this.current(job)&&!r.busy,expired);
+      if(!job.reads.includes(a.op))job.reads.push(a.op);
+      return result;
+    }
     const args=a.op==='get_diagram'?['geometry']:a.op==='find_rewrites'?['ids']:[];
     ensure(Object.keys(a).every(k=>k==='op'||args.includes(k)),'Unsupported inspection argument.');
     ensure(!a.geometry,'Advice does not include wire geometry.');

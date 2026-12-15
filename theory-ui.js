@@ -3,7 +3,7 @@
 // Save. The only live operation is a single revision-checked command.
 const theoremUI={tab:'rules',draft:null,browser:null,focus:[],error:'',expected:null};
 function theoryThumb(d,keys=[],size=''){
-  const b=G.bounds(d)||{left:-50,top:-30,width:100,height:60},p=7;
+  const b=G.bounds(d)||{left:-50,top:-30,width:100,height:60},p=16;
   const svg=V.draw(d,[],G.inspect(d),keys).replace(/\sdata-[\w-]+="[^"]*"/g,'').replace(/ filter="url\(#shadow\)"/g,'');
   return `<svg class="diagramThumb ${size}" viewBox="${b.left-p} ${b.top-p} ${b.width+p*2} ${b.height+p*2}" aria-hidden="true">${svg}</svg>`;
 }
@@ -44,10 +44,11 @@ function isWorkshop(d){
 }
 function theoryTabs(d){
   const t=Theory.theory(d),list=t.rules;
-  const options=[['rules','Rules · '+list.length],['symbols','Signature']];
+  const options=[['rules','Rules · '+list.length],['symbols','Signature'],['structures','Structures']];
   let sections=`<div class="row theoryName"><strong>${esc(t.name)}</strong>${btn('renameTheory','edit','','Rename theory')}</div>
   <div class="segments">${options.map(([k,v])=>panelButton('theoryTab',v,`data-id="${k}"`,theoremUI.tab===k?'active':'')).join('')}</div>`;
-  if(theoremUI.tab==='symbols'){
+  if(theoremUI.tab==='structures')sections+=StructureUI.tab(d);
+  else if(theoremUI.tab==='symbols'){
     sections+=`<div class="sectionHead"><h3>Objects</h3>${btn('object','plus','','Define object')}</div>`;
     for(const o of d.math.objects)sections+=`<div class="definition"><span class="swatch" style="background:${M.color(d,o.id)}"></span>${V.sym(d,o.id)}
       <span class="spacer"></span>${panelButton('editSymbol','Edit',`data-id="${o.id}"`,'mutedLink')}${panelButton('removeSymbol','Remove',`data-id="${o.id}"`,'mutedLink')}</div>`;

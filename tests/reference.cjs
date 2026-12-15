@@ -15,17 +15,17 @@ const {startBrowser,delay}=require('./browser.cjs'),assert=require('node:assert/
     await show('Equal');assert.match(await ev('dialog.innerText'),/Naturality/);
     await screenshot('compare-equal');
     await click('dialog [data-act=close]');await key('z',2);await waitFor('!Motion.active');
-    await click('[data-key=beta]');await key('x');await show('Unknown');await screenshot('compare-unknown');
+    await click('[data-key=beta]');await key('x');await show('Disproved');await screenshot('compare-disproved');
     await click('[data-act=useReference]');await waitFor('drawer==="theory" && theoremUI.draft?.right');
     assert.equal(await ev('theoremUI.draft.left.steps.at(-1).sign'),1);
     assert.equal(await ev('theoremUI.draft.right.steps.at(-1).sign'),-1);
     assert.equal(await ev('Theory.theory(s.doc).rules.length'),0);
     await ev(`$('[data-act=nameRule]').scrollIntoView({block:'nearest'})`);await click('[data-act=nameRule]');
     await b.send('Input.insertText',{text:'Crossing assumption'});await click('dialog button[type=submit]');
-    await waitFor('s.doc.theory.rules.length===1');await show('Unknown');
+    await waitFor('s.doc.theory.rules.length===1');await show('Disproved');
     await click('[data-act=clearPin]');assert.equal(await ev('referenceBoard'),null);
     assert.deepEqual(b.errors,[]);
-    console.log('PASS Browser pin, geometry invariance, naturality witness, opposite signs unknown before and after creating an explicit assumption');
+    console.log('PASS Browser pin, geometry invariance, naturality witness, opposite signs separated in the free theory before and after adding an explicit assumption');
   }catch(e){
     console.error(e.message.slice(0,450),e.stack?.split('\n').slice(-4),b.errors,await ev(`({drawer,rev:s.revision,err:theoremUI.error,modal:dialog.open&&dialog.innerText.slice(-200)})`));
     await screenshot('comparison-failure');process.exitCode=1;

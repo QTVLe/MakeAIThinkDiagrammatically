@@ -21,7 +21,7 @@ function extract(work){
     $zip=[IO.Compression.ZipFile]::OpenRead($env:WEAVE_ZIP)
     try {
       foreach($item in $zip.Entries){
-        if((-not $item.FullName.StartsWith('Weave 2.10/')) -or $item.FullName.Contains('..') -or $item.FullName.Contains('\\') -or $item.FullName.Contains(':')){throw 'Invalid archive entry'}
+        if((-not $item.FullName.StartsWith('Weave 3.0/')) -or $item.FullName.Contains('..') -or $item.FullName.Contains('\\') -or $item.FullName.Contains(':')){throw 'Invalid archive entry'}
         [Console]::WriteLine($item.FullName)
       }
     } finally { $zip.Dispose() }
@@ -40,6 +40,18 @@ function extract(work){
     if(/\.json$/.test(file))JSON.parse(actual);
     if(/\.c?js$/.test(file))new (require('node:vm').Script)(actual,{filename:file});
   }
+  for(const [name,board,status,scope] of [
+    ['naturality','naturality-end',0,'free'],['assumed','map',0,'conditional'],
+    ['assumed','map-revised',2,'conditional'],['countermodel','map-revised',0,'presentation']
+  ]){
+    const result=require('node:child_process').spawnSync(path.join(folder,'App','node.exe'),
+      ['App/verify.cjs','certificates/'+name+'.json','--against','certificates/'+board+'.json'],
+      {cwd:folder,env:environment(work),encoding:'utf8',windowsHide:true,timeout:12000});
+    assert.equal(result.status,status,result.stderr);
+    const audit=JSON.parse(result.stdout);
+    assert.equal(audit.scope,scope);assert.ok(audit.valid);assert.equal(audit.current,status===0);
+  }
+  console.log('PASS · Bundled checker verified naturality, historical assumptions and a finite scalar counterexample.');
   const exe=fs.readFileSync(path.join(folder,'Weave.exe'));
   for(const enc of ['utf8','utf16le'])assert.ok(!exe.includes(Buffer.from(root,enc)));
   assert.equal(sha(fs.readFileSync(path.join(folder,'App','node.exe'))),pinned['node.exe']);
@@ -65,14 +77,14 @@ async function exerciseControls(folder,work){
   const setup=JSON.parse(result.trim());
   assert.deepEqual(setup,{mcpServers:{weave:{command:path.join(app,'node.exe'),args:[path.join(app,'mcp.cjs')]}}});
   assert.equal(await health(),null);
-  assert.equal(fs.existsSync(path.join(profile,'Weave','2.10-Lab','access.json')),false);
+  assert.equal(fs.existsSync(path.join(profile,'Weave','3.0','access.json')),false);
   console.log('PASS · Rendered the extracted Windows form, validated MCP setup and invoked Try MCP demo and Quit Weave. Clipboard left untouched.');
 }
 async function launch(folder,profile){
   assert.equal(await health(),null,'Port 43128 in use. Leave any existing process alone.');
   const proc=spawn(path.join(folder,'Weave.exe'),['--stdio'],{cwd:profile,windowsHide:true,env:environment(profile),stdio:['pipe','pipe','pipe']});
   const closed=once(proc,'exit');
-  const access=path.join(profile,'Weave','2.10-Lab','access.json');
+  const access=path.join(profile,'Weave','3.0','access.json');
   let stopped=false;
   async function stop(){
     if(stopped)return;
@@ -108,7 +120,7 @@ async function check(){
     await exerciseControls(folder,work);
     app=await launch(folder,profile);
     console.log('PASS · Actual Weave.exe started under a fresh local profile, outside its own directory, without Node on PATH.');
-    const session=path.join(profile,'Weave','2.10-Lab','session.json');
+    const session=path.join(profile,'Weave','3.0','session.json');
     if(!process.argv.includes('--launcher-only')){
       assert.equal((await fetch(base+'session')).status,403);
       assert.equal((await fetch(base+'health',{headers:{origin:'https://example.invalid'}})).status,403);
@@ -166,7 +178,7 @@ async function exerciseCanvas(b,work,folder,profile){
   await click('#ai');await waitFor(`!!$('#drawer [data-act=askCodex]')`);await delay(250);
   await click('#drawer [data-act=askCodex]');await waitFor(`dialog.open && $('#askOnce')&&!$('#askOnce').disabled`);
   await delay(200);await click('.adviceConsent [data-act=close]');await waitFor('!dialog.open');
-  assert.ok(fs.readdirSync(path.join(profile,'Weave','2.10-Lab')).every(n=>!n.startsWith('advice-')));
+  assert.ok(fs.readdirSync(path.join(profile,'Weave','3.0')).every(n=>!n.startsWith('advice-')));
   await click('#ai');await delay(240);
   console.log('PASS · Browser drag and undo, human-review default, protected room routes and cancellation before sending any Codex request.');
   const demo=()=>{

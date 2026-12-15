@@ -3,6 +3,16 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.dirname(__dirname),dest=path.join(root,'dist');
 const sources=new Set([
+  "KERNEL.md",
+  "certificates/naturality.json",
+  "certificates/naturality-end.json",
+  "certificates/ribbon.json",
+  "certificates/two-positive.json",
+  "certificates/assumed.json",
+  "certificates/countermodel.json",
+  "certificates/square.json",
+  "certificates/map.json",
+  "certificates/map-revised.json",
   "advice-ui.js",
   "advice.js",
   "advice.schema.json",
@@ -20,6 +30,19 @@ const sources=new Set([
   "inbox.js",
   "index.html",
   "journal.js",
+  "kernel.js",
+  "verification.js",
+  "proof-ui.js",
+  "proof.css",
+  "night.css",
+  "duals.js",
+  "structures.js",
+  "structure-ui.js",
+  "pen.js",
+  "canvas-image.js",
+  "canvas-link.cjs",
+  "strands.js",
+  "strand-ui.js",
   "lessons.js",
   "live.js",
   "mcp.cjs",
@@ -29,6 +52,7 @@ const sources=new Set([
   "presentation.js",
   "recording.js",
   "review.js",
+  "verify.cjs",
   "room.cjs",
   "rules.js",
   "server.cjs",
@@ -103,11 +127,11 @@ function files(){
   if(split<1)throw Error('Missing Lab styles');
   const labCSS=shared['studio.css'].slice(split);
   shared['studio.css']=shared['studio.css'].slice(0,split-1)+css;
-  const common=index.replace('Weave · String diagrams','Weave 2.10 · String diagrams');
+  const common=index.replace('Weave · String diagrams','Weave 3.0 · String diagrams');
   const embedded={...shared};
   embedded['workspace.js']=set(set(set(set(workspace,
     "const standalone=location.protocol==='file:';","const standalone=true;"),
-    "const storageKey='weave-lab-source-1';","const storageKey='weave-lab-1215';"),
+    "const storageKey='weave-lab-source-1';","const storageKey='weave-3-offline';"),
     'function saveLocal(){','function saveLocal(){\n  if(Portable.attached){Portable.changed();return;}'),
     'if(standalone){restoreLocal();refresh();fit();}',"if(standalone){Portable.restore();refresh();fit();}");
   embedded['workspace.js']=set(embedded['workspace.js'],"if(typeof Portable!=='undefined')Portable.exported(s.doc);","Portable.exported(s.doc);");
@@ -117,7 +141,7 @@ function files(){
   const blocks=includes.map(name=>(name==='workspace.js'?portable+'\n':'')+embedded[name]);
   for(const block of blocks)if(/<\/script|__WEAVE_(?:RELEASE_SOURCE|DRAWING_DATA)__/i.test(block))throw Error('Unsafe inline script payload');
   const security=`default-src 'none'; script-src ${blocks.map(b=>"'sha256-"+sha(b,'base64')+"'").join(' ')}; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
-  const base=common.replace('Weave 2.10 · String diagrams','Weave 2.10 · Offline editor')
+  const base=common.replace('Weave 3.0 · String diagrams','Weave 3.0 · Offline editor')
     .replace('<meta charset="utf-8">',`<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${security}">`)
     .replaceAll('weave.svg','data:image/svg+xml;base64,'+b64(logo))
     .replace(/<link rel="stylesheet" href="([\w.-]+\.css)">/g,(_,file)=>`<style>${embedded[file]}</style>`)
@@ -145,7 +169,7 @@ function files(){
 function makeOffline(){
   const {offline}=files();
   fs.mkdirSync(dest,{recursive:true});
-  const file=path.join(dest,'Weave-Lab.html');
+  const file=path.join(dest,'Weave-3.0.html');
   fs.writeFileSync(file,offline);
   console.log(path.basename(file),Buffer.byteLength(offline),'bytes · SHA-256',sha(offline));
 }
