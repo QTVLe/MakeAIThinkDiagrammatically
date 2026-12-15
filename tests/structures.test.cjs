@@ -119,6 +119,32 @@ test('both snake orientations verify and a curved ordinary effect has no implici
     assert.equal(K.check(f).valid,false);
   }
 });
+test('either turn can straighten a fold after a merge and a crossing on either side',()=>{
+  const original=require('../examples').block();
+  for(const [target,side] of [['output7','left'],['output9','right']]){
+    let d=original;
+    for(const mode of ['cap','cup']){
+      const wire=d.math.wires.find(w=>w.to[0]===target||w.from[0]===target);
+      d=R.apply(d,{type:'bend_wire',wire:wire.id,mode,side,span:110});
+    }
+    const snake=R.find(d).find(r=>r.rule==='snake');
+    assert.ok(snake);
+    for(const focus of snake.ids){
+      const p=d.geometry.nodes[focus],dir=M.signature(d,M.node(d,focus)).bend==='cap'?-1:1;
+      const {after,commands}=D.tension(d,focus,p,0,dir*10).pull(1);
+      assert.deepEqual(M.apply(d,commands),after);
+      assert.deepEqual(G.inspect(after).issues,[]);
+      assert.ok(snake.ids.every(id=>after.geometry.nodes[id].apex));
+      assert.deepEqual(after.math,d.math);
+      for(const source of [d,after]){
+        const {document,proof}=R.apply(source,{type:'rewrite',id:snake.id,focus});
+        assert.equal(K.check(proof).valid,true);
+        assert.deepEqual(V.read(document).term,V.read(original).term);
+        assert.deepEqual(document.geometry.nodes.cross12,d.geometry.nodes.cross12);
+      }
+    }
+  }
+});
 test('a direct AI cannot change category options or include them in an unchecked animation',()=>{
   const room=new Room();
   room.access='direct';

@@ -670,13 +670,13 @@ var Duals=((M,G)=>{
       const path=cup?[...arc,...ps]:[...ps,...arc.reverse()];
       commands.push({type:'reshape',id:w.id,bends:G.fitted(path)});
     }
-    return M.apply(d,commands);
+    return commands;
   }
   // A free extremum and its two arms form one continuous curve. Spread
   // motion by distance along the string. Two loose ends on an isolated
   // arc follow only once the apex would overtake them. Keep all attached
   // ends fixed. Scale heights on compression to preserve monotonicity.
-  function freeTension(d,n,joins,near,dx,dy){
+  function freeTension(d,n,joins,near,dx,dy,neighbor=[]){
     const id=n.id,p=d.geometry.nodes[id],cup=signature(d,n).bend==='cup';
     const sign=cup?-1:1;
     const progress=k=>{
@@ -694,7 +694,7 @@ var Duals=((M,G)=>{
     function pull(t){
       const reach=Math.max(125,Math.hypot(dx,dy)*t*1.8);
       const x=p.x+dx*t,y=p.y+dy*t;
-      const commands=[{type:'shape_turn',id,x,y,width:p.width,height:p.height,apex:true}];
+      const commands=[...neighbor,{type:'shape_turn',id,x,y,width:p.width,height:p.height,apex:true}];
       for(const {w,ps,lengths} of arms){
         const span=Math.abs(ps.at(-1).y-p.y);
         const clearance=Math.min(span*.6,48);
@@ -734,10 +734,22 @@ var Duals=((M,G)=>{
       }
       return freeTension(d,n,joins,near,dx,dy);
     }
-    if(!near.length&&joins.length===2&&!p.apex){
+    if(near.length<=1&&joins.length===2&&!p.apex){
       try{
-        const loose=loosen(d,n,joins);
-        if(!G.inspect(loose).issues.length)return freeTension(loose,n,joins,near,dx,dy);
+        // Adjacent preset turns can already be touching at their box
+        // limits. Free both arcs so the hand can still compress the fold.
+        let loose=d,neighbor=[];
+        if(near.length&&!d.geometry.nodes[near[0]].apex){
+          const peer=peers[0],arms=[0,1].map(i=>connected(d,peer.id,away,i));
+          if(arms.every(Boolean)){
+            const release=loosen(d,peer,arms);
+            loose=M.apply(d,release);
+            // The shared arm is reshaped again by the grabbed turn.
+            neighbor=release.filter(c=>!joins.some(w=>w.id===c.id));
+          }
+        }
+        loose=M.apply(loose,loosen(loose,n,joins));
+        if(!G.inspect(loose).issues.length)return freeTension(loose,n,joins,near,dx,dy,neighbor);
       }catch{/* A crowded legacy arc can still use bounded span changes. */}
     }
     const depth=k=>sigma*(p.y-d.geometry.nodes[k].y)+curvature*(p.height+d.geometry.nodes[k].height);
