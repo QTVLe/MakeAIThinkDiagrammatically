@@ -112,7 +112,13 @@ var Structures=((M,G,D,K,V,T)=>{
   }
   function define(d,c){
     const f=factory(d);
-    if(c.kind==='adjoint')f.adjoint(c.generator);
+    if(c.kind==='adjoint'&&c.ruleId!==undefined){
+      ensure(config(d).dagger&&c.generator===undefined,'Use one equation in a dagger theory.');
+      const law=T.theory(d).rules.find(r=>r.id===c.ruleId);
+      ensure(law,'Choose an existing user equation.');
+      const ids=new Set([...law.left.steps,...law.right.steps].filter(op=>op.generator).map(op=>op.generator));
+      for(const id of ids)f.adjoint(id);
+    }else if(c.kind==='adjoint')f.adjoint(c.generator);
     else if(c.generator)f.natural(c.kind,c.generator);
     else{
       ensure(Array.isArray(c.objects)&&c.objects.length>=1&&c.objects.length<=16,'Choose one to sixteen objects.');

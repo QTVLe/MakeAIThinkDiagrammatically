@@ -124,7 +124,7 @@ Commands in one list are applied atomically. IDs must be unique across the docum
 | order_sources | order containing every boundary input in its existing order, interleaved with all unanchored state and scalar occurrence IDs. |
 | bend_wire | wire ID, mode cup, cap or snake, side left or right and optional span. Creates explicit duality data. |
 | set_structures | structure with format weave-structures/1, Boolean dagger, pivotal, unitaryTwist, and twist none, balanced or ribbon. Always requires separate review. |
-| define_map | kind adjoint and generator, or kind pivotal or twist with objects or generator. Adds typed components. |
+| define_map | kind adjoint with generator, or with ruleId to prepare missing adjoints on both sides of that rule. Use kind pivotal or twist with objects or generator. Adds typed components. |
 | dagger | No additional fields. Construct the adjoint of the current term, including inverse crossings. |
 | decorate | kind pivotal or twist, wire and optional inverse Boolean. A pivotal move needs an outgoing boundary. |
 | remove | ids. Incident wires are removed with a node. |
@@ -144,7 +144,7 @@ The local session autosaves under `.runtime/session.json`. Close the server with
 
 1. **capture_rule_side** returns the current human selection as a typed side. Supply explicit `ids` to choose a region or `[]` for the entire board. Preserve generator IDs and zero-based steps. See [Theory format](THEORY.md).
 2. **define_rule** takes `revision`, `rule` and an optional `message`. Each new assumption is shown in the browser for review, even when direct editing is enabled. An agent undo or redo that changes assumptions also needs approval. Rejecting the proposal leaves the revision unchanged.
-3. **find_rule_matches** takes `ruleId`, a direction of `forward` or `reverse`, and optional `ids`. Ask the human to select an occurrence when several match. Re-read after any edit. Results are concrete candidates and the final layout is checked on application.
+3. **find_rule_matches** takes `ruleId`, a direction of `forward` or `reverse`, and optional `ids`. When dagger is enabled, `adjoint:true` requests the adjoint of both sides. Prepare any missing maps explicitly with `define_map` first. Pass the returned key unchanged to `apply_rule`. The step still cites the original assumption. Ask the human to select an occurrence when several match. Re-read after any edit. Results are concrete candidates and the final layout is checked on application.
 4. **apply_rule** takes `revision`, `ruleId`, `direction`, `match` (the exact returned key), optional `mode` and `message`. Each use is a separate, undoable **user axiom** step. **get_history** includes the occurrence, direction, reason and actor.
 5. A demonstration step can have a single command `{type:"apply_rule",ruleId,direction,match}`. Its key must be valid in that intermediate drawing. The whole plan is preflighted. Plans cannot introduce new assumptions or revisit an earlier expression when using a user axiom. There is no repeat-until-stuck mode. A pending proposal must finish before another can be made.
 

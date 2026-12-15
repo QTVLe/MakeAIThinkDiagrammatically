@@ -298,11 +298,13 @@ var Kernel = (() => {
   function instantiate(env,axioms,w) {
     const xs=env.types(w.inputs),sign=w.sign;
     if(['map-inverse','pivotal-naturality','twist-naturality','balance','ribbon'].includes(w.law))return structural(env,w,xs);
-    if(w.law==='axiom'){
+    if(w.law==='axiom'||w.law==='dagger-axiom'){
       fields(w,['law','inputs','id']);
-      const r=axioms.get(w.id);
-      insist(r && eq(xs,r.left.inputs),'Undeclared assumption or incorrect boundary.');
-      return [r.left,r.right];
+      const r=axioms.get(w.id),star=w.law==='dagger-axiom';
+      insist(r&&eq(xs,star?r.left.outputs:r.left.inputs),'Undeclared assumption or incorrect boundary.');
+      // The premise is always the original equation. Reconstruct both
+      // adjoints here so a producer cannot smuggle in a derived assumption.
+      return star?[adjoint(env,r.left),adjoint(env,r.right)]:[r.left,r.right];
     }
     if(w.law==='naturality'){
       fields(w,['law','inputs','f','g','sign']);
@@ -497,7 +499,7 @@ var Kernel = (() => {
               local:{before:pair[0],after:pair[1]},context:{prefix,left,right,suffix,offset},
               ...(!sameSteps(prior,from)?{reordered:from}:{})};
           }
-          if(w.law==='axiom')used.add(w.id);
+          if(w.law==='axiom'||w.law==='dagger-axiom')used.add(w.id);
           current=to;
         }
         work+=current.steps.length;

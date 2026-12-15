@@ -230,7 +230,7 @@ var Verification=((K)=>{
       rule={law:'snake',inputs,cup:n(w.cup).generator,cap:n(w.cap).generator,side:w.side};
     }else if(w.ruleId){
       reverse=w.direction==='reverse';
-      rule={law:'axiom',id:w.ruleId,inputs};
+      rule={law:w.adjoint?'dagger-axiom':'axiom',id:w.ruleId,inputs};
     }else if(w.rule==='naturality'||w.rule==='block-naturality'){
       const pair=[null,null];
       if(w.rule==='naturality')for(const b of w.boxes)pair[b.i]=n(b.id).generator;

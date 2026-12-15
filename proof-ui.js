@@ -4,7 +4,7 @@
 var ProofUI=(()=>{
   let transient=null,timer=0,visibleRevision=null;
   const names={...Structures.titles,snake:'Snake identity',naturality:'Naturality',cancel:'Inverse cancellation','yang-baxter':'Yang–Baxter',
-    interchange:'Tensor interchange',artin:'Artin action',axiom:'User axiom'};
+    interchange:'Tensor interchange',artin:'Artin action',axiom:'User axiom','dagger-axiom':'Dagger of user axiom'};
   function summary(events=s.events){
     let count=0,conditional=false;
     for(let i=events.length-1;i>=0;i--){
@@ -105,6 +105,7 @@ var ProofUI=(()=>{
     snake:'This coevaluation and evaluation are the matched structural pair. One of the two triangle identities straightens the surviving strand.',
     interchange:'Independent maps on disjoint blocks commute with the corresponding shift of tensor positions.',
     artin:'The decorations of each input strand agree. The signed crossings induce the same automorphism of the free group.',
+    'dagger-axiom':'Take the adjoint of both sides of the original equation. Composition reverses and each braiding inverts. This step depends on the recorded axiom.',
     axiom:'This step uses the recorded equation in the displayed direction. The proof depends on that assumption.',
     'map-inverse':'These are opposite components of the same isomorphism.',
     'pivotal-naturality':'Moving the chosen pivotal component past the map replaces the map by its double right dual.',
@@ -197,12 +198,12 @@ var ProofUI=(()=>{
       const focus=w.inputs?(w.inputs.length?'Position '+(item.offset+1)+' · '+w.inputs.join(' ⊗ '):'Tensor unit'):'Whole diagram';
       return '<li><button type="button" data-inference="'+step.step+'" aria-expanded="false" aria-controls="proofInference"><span>'+step.step+'</span><span><strong>'+esc(names[step.law])+
         (step.id?' · '+esc(titles.get(step.id)||step.id):'')+(ids?' · '+esc(ids):'')+'</strong><small>'+esc(focus)+
-        (w.sign?' · '+(w.sign>0?'positive':'inverse'):'')+(w.law==='axiom'?(step.reverse?' · right to left':' · left to right'):step.reverse?' · reverse':'')+
+        (w.sign?' · '+(w.sign>0?'positive':'inverse'):'')+(step.id?(step.reverse?' · right to left':' · left to right'):step.reverse?' · reverse':'')+
         (context.revisions?' · r'+context.revisions[i]:'')+'</small></span>'+icon('right',15)+'</button></li>';
     }).join('');
     const html='<div class="proofNotice '+(conditional?'condition':different?'warn':'')+'"><strong>'+title+'</strong>'+
       '<p>'+esc(result.category)+' · r'+s.revision+'</p><p id="proofRelation">'+esc(relates)+'</p></div>'+pictures+
-      (conditional?'<p>Each substitution uses exactly the equation below. These are user assumptions.</p>'+proof.assumptions.map(r=>assumption(r,titles.get(r.id))).join(''):'')+
+      (conditional?'<p>Each substitution cites an equation below. A dagger step also takes the adjoint of both sides.</p>'+proof.assumptions.map(r=>assumption(r,titles.get(r.id))).join(''):'')+
       (model?modelEvidence(result,proof):different?evidence(result)+'<p>User equations may identify these terms in a quotient.</p>':'')+
       (trace?'<h3>Inspect a step</h3><ol class="proofTrace">'+trace+'</ol><section id="proofInference" tabindex="-1" aria-label="Checked inference" hidden></section>':'')+
       '<details class="proofData" '+(!pictures?'open':'')+'><summary>Ordered terms</summary><p>Read from left to right. Brackets give the first strand, counting from 1. Symbols use stable IDs.</p>'+

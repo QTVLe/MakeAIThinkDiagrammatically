@@ -56,7 +56,7 @@ var Journal = ((M,G)=>{
         const resultCheck=verify.bind(proof,before,after,kind);
         M.ensure(resultCheck.trace.length===1,'Expected one certified step.');
         const item=resultCheck.trace[0],law=checked?.rule==='block-naturality'?'naturality':checked?.rule;
-        M.ensure(axiom?item.id===axiom.ruleId&&item.reverse===(axiom.direction==='reverse'):item.law===law,'Provenance does not match this proof.');
+        M.ensure(axiom?item.law===(axiom.adjoint?'dagger-axiom':'axiom')&&item.id===axiom.ruleId&&item.reverse===(axiom.direction==='reverse'):item.law===law,'Provenance does not match this proof.');
       }
       reason=axiom?.reason||checked?.reason;
       label=axiom?.label||checked?.label||batchLabel(commands);
