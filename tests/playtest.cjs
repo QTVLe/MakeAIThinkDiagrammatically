@@ -24,11 +24,11 @@ async function offline(){
     await waitFor("gesture?.rewrite?.rule==='naturality'");
     await key('Escape');await mouse('mouseReleased',end);await key('Escape');
     assert.equal(await ev('s.revision'),0);assert.deepEqual(await ev('s.doc'),original);await delay(390);
-    const positions=[[F,0,0],[G,0,0],[F,-124,0],[G,124,0],[F,-16,-8],[G,16,-8],[F,16,10],[G,-16,10]];
-    const free=[[F,0,120],[G,-124,0],[G,0,0,1]];
+    const positions=[[F,0,0],[G,0,0],[F,-124,0],[G,124,0],[F,-16,-8],[G,16,-8],[F,16,10],[G,-16,10],[F,0,120],[G,-124,0]];
+    const free=[[F,-307,-102],[G,335,-120],[G,0,0,1]];
     for(const [index,[selector,x,y,modifier=0]] of [...positions,...free].entries()){
       await select();await drag(selector,world(c.x+x,c.y+y),modifier,9);
-      const expected=index<positions.length?'verified':'exploratory';
+      const expected=index<positions.length?'verified':index===positions.length+1?'geometry':'exploratory';
       assert.equal(await ev('s.events.at(-1).kind'),expected,JSON.stringify([selector,x,y,modifier]));
       if(await ev('Motion.active'))await key('Escape');
       await key('z',2);if(await ev('Motion.active'))await key('Escape');
@@ -40,7 +40,7 @@ async function offline(){
     await key('Escape');await click(F);await click(F);
     await waitFor('dialog.open');await key('Escape');await key('Escape');
     assert.deepEqual(await ev('s.doc'),original);
-    print('Eight aimed slides, three free gestures, exact Undo and intentional double-click only');
+    print('Ten slides through or past the crossing, three free gestures, exact Undo and intentional double-click only');
     await click('#document');await delay(220);await click('[data-act=new]');await waitFor('!Motion.active');
     const place=async(q,x,y)=>{await drag(q,world(x,y));return ev('s.doc.math.nodes.at(-1).id');};
     const f=await place('[data-place=box][data-id=f]',-110,-115);

@@ -19,7 +19,7 @@ const pointer=e=>world(local(e));
 const setVisible=(sel,yes)=>$(sel).hidden=!yes;
 const duration=()=>gesture?performance.now()-gesture.start:0;
 function message(text,ms=3100){
-  $('#message').classList.remove('labReady');
+  $('#message').classList.remove('labReady','scrubbing');
   clearTimeout(toastTimer);
   $('#message').textContent=text||'';setVisible('#message',!!text);
   if(ms)toastTimer=setTimeout(()=>setVisible('#message',false),ms);
@@ -190,7 +190,7 @@ function act(action,next=selected,adviceId,shown=false){
     action.revision=s.revision;
     if(live){
       const ok=live.send(action,next,adviceId);
-      if(ok&&live.pending&&shown)live.pending.shown=true;
+      if(ok&&live.pending&&shown)live.pending.shown=shown;
       return ok;
     }
     Motion.stop();
@@ -246,7 +246,7 @@ function renderDrawer(){
       body='<div class="labMoves"><div class="labPin">'+pinTools()+'</div><h3>Current expression</h3>'+  (theory.status==='derived'?'<div class="formula">'+esc(theory.expression)+'</div>':'<p>'+esc(theory.reason)+'</p>')+
         '<h3>Available here</h3>'+ (moves.length?moves.map(r=>`<article class="moveCard"><strong>${esc(r.label)}</strong><div class="formula">${esc(r.expression)}</div><div class="labActions">${Lab.previewButton(r)} <button class="primary" data-act="rewrite" data-rule="${esc(r.id)}">${icon('play',15)}Apply move</button></div><p>${esc(r.reason)}</p></article>`).join(''):
           Lab.noMove(d,theory))+
-        '<hr><p>Drag inverse crossings together to cancel. To slide two boxes through a crossing, select both and drag them onto it. Hold Alt for a free move.</p></div>';
+        '<hr><p>Drag inverse crossings together to cancel. To slide one or two boxes, pull them along the strands through their crossing. Pull back to cancel. Hold Alt for a free move.</p></div>';
       break;
     }
     case 'status':
@@ -574,18 +574,61 @@ const Lab=(()=>{
     if(r.rule==='block-naturality')return ids.length===1&&r.box===ids[0];
     return r.rule==='naturality'&&ids.length===r.boxes.length&&r.boxes.every(a=>ids.includes(a.id));
   }
-  // Accept the grabbed box as well as the original group-centered drop.
-  function directHit(g,d,dx,dy){
-    if(!g.rules?.length||!g.key)return null;
-    const a=d.geometry.nodes[g.key];
-    if(!a)return null;
-    const picked=g.rules.filter(r=>{
-      if(r.rule!=='naturality'||r.boxes.length<2||!r.boxes.some(box=>box.id===g.key))return false;
-      const b=d.geometry.nodes[r.braid];
-      const near=(x,y)=>Math.abs(x+dx-b.x)<=b.width*.36&&Math.abs(y+dy-b.y)<=b.height*.33;
-      return near(a.x,a.y)||near(g.p.x,g.p.y);
+  // Project the hand onto its own strand. The crossing can move towards
+  // the hand, and passing it need not mean hitting a tiny drop target.
+  function slide(g,d,dx,dy,free){
+    const old=g.flow;
+    g.flow=null;
+    if(free||!g.rules?.length)return false;
+    const A=d.geometry.nodes[g.key];
+    if(!A)return false;
+    const matches=g.rules.filter(r=>{
+      if(r.rule!=='naturality'||!r.boxes.some(b=>b.id===g.key))return false;
+      const B=d.geometry.nodes[r.braid],travel=(r.direction==='down'?1:-1)*dy;
+      const towards=(B.x-A.x)*dx>0;
+      const angle=Math.abs(B.x-A.x)/Math.max(Math.abs(B.y-A.y),40);
+      const lateral=Math.abs(dx);
+      // Allow a straight pull, aiming for the crossing or tracing the exit
+      // strand. A deliberate sideways move and Alt remain free positioning.
+      const margin=old?.id===r.id?34:9;
+      return (travel>0||old?.id===r.id&&travel>=-3)
+        && lateral<=margin+travel*(towards?1+angle: .47)
+        && lateral<=(towards?Math.abs(B.x-A.x)*2:0)+Math.max(66,A.width);
     });
-    return picked.length===1?picked[0]:null;
+    if(matches.length!==1)return false;
+    const r=matches[0],dir=r.direction==='down'?1:-1;
+    if(g.path?.id!==r.id){
+      try{
+        const doc=checked(d,r),render=Motion.slide(d,doc,r,selected);
+        const [start,end]=render.crossing,dest=doc.geometry.nodes[g.key];
+        const travel=dir*(dest.y-A.y);
+        if(!(travel>0))return false;
+        const cross=dir*(start-A.y)/Math.max(1,travel+dir*(start-end));
+        const threshold=G.clamp(cross+(r.boxes.length===2?.14:.035),.3,.79);
+        const distance=Math.max(28,Math.min(travel,dir*(start-A.y)/(threshold+.08)));
+        g.path={id:r.id,doc,render,threshold,distance};
+      }catch{return false;}
+    }
+    const {render,threshold,distance}=g.path,t=G.clamp(dir*dy/distance,0,1);
+    const ready=t>=threshold;
+    if(t>.21)g.traversing=true;
+    const nudge=!g.traversing&&t<=.1&&t>0&&Math.hypot(dx,dy)<54&&
+      !G.inspect(M.apply(d,g.commands)).issues.length;
+    const frame=u=>render(u,{dx:t?dx*u/t:0,dy:t?dy*u/t:0});
+    g.flow={id:r.id,render:frame,t,nudge};
+    g.rewrite=ready?r:null;
+    $('#overlay').innerHTML='';
+    $('#drawing').innerHTML=frame(t);
+    ProofUI.moving(ready?g.path.doc:d);
+    const mark=r.id+(ready?'-ready':nudge?'-nudge':'-moving');
+    if(g.lastShown!==mark){
+      g.lastShown=mark;
+      message(ready?'Release to '+r.label.toLowerCase()+' · Naturality':nudge?'Move a little or keep pulling through':
+        'Keep pulling '+r.direction+' to pass through · '+(g.pointerType==='touch'||canvas.clientWidth<630?'Pull back to cancel':'Alt to move freely'),0);
+      $('#message').classList.add('labReady');
+      $('#message').classList.toggle('scrubbing',!ready);
+    }
+    return true;
   }
   function showDrag(g,d,free){
     const layer=$('#overlay');layer.innerHTML='';
@@ -653,7 +696,7 @@ const Lab=(()=>{
         <strong>${icon('check',16)} Checked move · ${esc(d.math.structure||r.rule==='snake'?StructureUI.summary(d):'free braided theory')}</strong>
         <div class="labPair">${side('Now',d,Rules.derive(d).expression)}${side('After',after,r.expression)}</div>
         <p>${esc(r.reason)}</p>
-        ${isSlide(r)?'<p class="muted">You can also drag the selected boxes onto their crossing. Hold Alt to move freely.</p>':''}
+        ${isSlide(r)?'<p class="muted">You can also pull the selected boxes through the crossing, together or one at a time. Hold Alt to move freely.</p>':''}
       </div>`,()=>{
         M.ensure(s.revision===revision&&s.doc===d&&!playing&&!preview&&(!live||live.ready)&&!live?.run&&!live?.pending&&!live?.proposal&&!gesture,'The drawing or review changed. Close and preview again.');
         return applyMove(id);
@@ -779,7 +822,7 @@ const Lab=(()=>{
     const offer=choices.length===1?previewButton(choices[0],'Preview this move'):'';
     modal('Explore Weave 3.0',`<div class="labAbout">
       <p>Choose a sample, or open your own JSON drawing.</p>
-      <ol><li><strong>See a slide before you commit.</strong> In Naturality, choose <b>Moves</b> and <b>Preview</b>. Or select <em>f</em> and Shift-click <em>g</em>, then drag either box to the crossing. Hold Alt to move freely.</li>
+      <ol><li><strong>See a slide before you commit.</strong> In Naturality, choose <b>Moves</b> and <b>Preview</b>. Or pull <em>f</em> down through the crossing by itself. Select both (Shift-click <em>g</em>) to move them together. Hold Alt to move freely.</li>
       <li><strong>Draw a new diagram.</strong> Press D for the pen. Draw a line or U-turn. Outline a box to pick a morphism. V returns to selection.</li>
       <li><strong>Experiment with duals and twists.</strong> Open Theory → Structures. Try Ribbon compatibility, preview a move, then press K to inspect its certificate.</li>
       <li><strong>Build a braid.</strong> Choose a new drawing. Place <em>f</em> and a braid. Drag from the output of <em>f</em> to the upper-left port of the braid. Look for the predicted type.</li>
@@ -787,7 +830,7 @@ const Lab=(()=>{
       <p>Use Save to keep a copy. Pin a diagram with R, make changes, then press R to compare.</p>
       <div class="actions">${btn('close','','Back to canvas','',offer?'outline':'primary')}${offer}</div></div>`);
   }
-  return {eligible,directHit,showDrag,selectedOffer,previewButton,previewMove,noMove,binding,feedback,portHint,saveLive,sideCaption,details,observe,eventOrigin,eventLabel,historyChange};
+  return {eligible,slide,showDrag,selectedOffer,previewButton,previewMove,noMove,binding,feedback,portHint,saveLive,sideCaption,details,observe,eventOrigin,eventLabel,historyChange};
 })();
 
 const actions={
@@ -961,6 +1004,7 @@ function trackGesture(e){
     case 'move':
       g.commands=moveCommands(d,selected,dx,dy);
       if(!e.altKey&&StrandUI.settings.turns)g.commands=Strands.carry(d,g.commands);
+      if(Lab.slide(g,d,dx,dy,e.altKey))break;
       g.rewrite=e.altKey?null:dropTarget(g,d,dx,dy);
       Lab.showDrag(g,d,e.altKey);
       break;
@@ -1011,6 +1055,16 @@ function endGesture(e){
       if(cs.length)edited=edit(cs,[cs.at(-1).id],ms);
     }else if(!g.moved&&!g.oldWire)beginConnector(g.fixed);
     else selected=[g.key];
+  }else if(g.moved && g.flow){
+    message('');
+    if(g.rewrite&&inBoard){
+      edited=edit({type:'rewrite',id:g.flow.id},selected,ms,g.flow);
+    }else if(g.flow.nudge&&inBoard){
+      edited=edit(g.commands,selected,ms);
+    }else{
+      paint();updateContext();viewport();
+      Motion.settle(g.flow,0,$('#drawing'),()=>paint());edited=true;
+    }
   }else if(g.moved && g.rewrite){
     message('');edited=applyMove(g.rewrite.id);
   }else if(g.moved && g.commands?.length){
@@ -1030,6 +1084,10 @@ function endGesture(e){
 function showChange(event,shown=false){
   if(!event||preview||gesture)return;
   axiomNotice(event);
+  if(shown?.id&&shown.id===event.rewrite&&event.kind==='verified'){
+    Motion.settle(shown,1,$('#drawing'),()=>{paint();positionMatchPins();});
+    return;
+  }
   if(shown||!event.rewrite && !event.axiom && event.actor==='human')return;
   if(event.rewrite?.startsWith('block:') || event.axiom)frameChange(event);
   const ms=event.animation?.duration ?? (event.rewrite?1100:event.axiom?670:440);
@@ -1042,7 +1100,6 @@ function applyMove(id,adviceId){
   return ok;
 }
 function dropTarget(g,d,dx,dy){
-  const contact=Lab.directHit(g,d,dx,dy);if(contact)return contact;
   const positions=d.geometry.nodes;
   for(const r of g.rules||[]){
     if(r.rule==='cancel'||r.rule==='snake'){
@@ -1054,10 +1111,6 @@ function dropTarget(g,d,dx,dy){
         const cross=positions[id];
         return Math.abs(a.x+dx-cross.x)<cross.width*.58&&Math.abs(a.y+dy-cross.y)<cross.height*.43;
       }))return r;
-    }else{
-      const bs=r.boxes.map(a=>positions[a.id]),b=positions[r.braid];
-      const x=bs.reduce((v,p)=>v+p.x,0)/bs.length+dx,y=bs.reduce((v,p)=>v+p.y,0)/bs.length+dy;
-      if(Math.abs(x-b.x)<b.width*.58 && Math.abs(y-b.y)<b.height*.36)return r;
     }
   }
   return null;

@@ -354,6 +354,7 @@ body.labReviewing #canvas{box-shadow:inset 0 0 0 2px #9c78ea}
 
 #canvas:has(#message.labReady:not([hidden])) :is(#tools,#showPalette){visibility:hidden}
 #canvas #message.labReady{top:20px}
+#canvas #message.labReady.scrubbing{color:#f3f7ff;background:#243553f5;border-color:#49658d}
 #drawer .labCaption{text-align:center;font:italic 16px/1.35 var(--math);color:#243a61;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #drawer .labActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 #drawer .labActions button{margin:0;padding:8px 9px;font-size:13px;min-height:36px}
