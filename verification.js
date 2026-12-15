@@ -303,10 +303,25 @@ var Verification=((K)=>{
       insist(same(r.left.inputs,r.right.inputs)&&same(r.left.outputs,r.right.outputs),'Equation has different boundaries.');
     }
   }
+  // Reading a term does not depend on geometry. Binding evidence to a
+  // drawing additionally requires an unambiguous display of its ordered
+  // endpoints. A math-only certificate still has no canvas dependency.
+  function displayed(d){
+    if(!Object.hasOwn(d,'geometry'))return;
+    for(const side of ['inputs','outputs']){
+      let prev=-Infinity;
+      for(const id of d.math[side]){
+        const x=d.geometry.nodes[id].x;
+        insist(Number.isFinite(x)&&x>prev,'The pictured endpoints do not show the declared order.');
+        prev=x;
+      }
+    }
+  }
   function against(proof,d,step){
     const result=step===undefined?K.check(proof):K.explain(proof,step);
     if(!result.valid)return result;
     try{
+      displayed(d);
       const {signature:sig,term}=read(d);
       const env=K.signature(sig);
       checkTheory(env,d.theory);
@@ -338,6 +353,7 @@ var Verification=((K)=>{
     const checked=against(proof,after);
     insist(checked.valid&&checked.current&&checked.status==='equal'&&
       checked.scope===(kind==='user axiom'?'conditional':'free'),'Witness does not certify this result.');
+    displayed(before);
     const start=read(before);
     insist(same(start.signature,proof.signature)&&same(before.theory,after.theory)&&
       K.identical(K.signature(start.signature),start.term,proof.start),'Proof starts from another drawing or theory.');
@@ -345,6 +361,7 @@ var Verification=((K)=>{
   }
   function compare(a,b){
     try{
+      displayed(a);displayed(b);
       const x=read(a),y=read(b);
       return K.compare(common(x.signature,y.signature),x.term,y.term);
     }catch(e){return {status:'unknown',reason:e.message};}

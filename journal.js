@@ -6,7 +6,69 @@ var Journal = ((M,G)=>{
     return M.same(before.math,after.math)&&M.same(before.theory,after.theory)?'geometry':'construction';
   };
   const historyReason=(reason,action)=>reason&&action==='undo'?'Undo restores the earlier drawing. The original justification follows. '+reason:reason;
-  const start=doc=>({doc:M.completeRow(M.finish(M.validate(doc))),revision:0,past:[],future:[],events:[]});
+  // A document at rest has one left-to-right order. Raw pointer frames and
+  // imported evidence stay separate until a construction has been accepted.
+  function reconcile(d){
+    const change=G.orderChange(d);
+    if(!change)return null;
+    const {next,ids}=change,m=d.math;
+    let drawn=M.apply(d,next);
+    const row=M.sourceRow(d);
+    if(row&&M.sources(d).length&&!M.same(m.inputs,next.inputs)){
+      let i=0;
+      M.setRow(drawn,row.map(k=>m.inputs.includes(k)?next.inputs[i++]:k));
+    }
+    drawn=M.completeRow(M.validate(drawn));
+    // The only implicit repair is a complete tensor of parallel identity
+    // strands with the SAME object words. A labelled box, braid or scalar
+    // can distinguish equal-typed slots. Those always require a choice.
+    const links=new Map(m.wires.map(w=>[w.from[0],w.to[0]]));
+    const safe=m.nodes.every(M.boundary)&&m.inputs.length===m.outputs.length&&
+      m.wires.length===m.inputs.length&&next.inputs.every((k,i)=>links.get(k)===next.outputs[i])&&
+      ['inputs','outputs'].every(side=>m[side].every((k,i)=>M.node(d,k).object===M.node(d,next[side][i]).object))&&
+      !G.inspect(drawn).issues.length&&verify.inspect(drawn).valid;
+    if(safe)return {safe,drawn,next,ids};
+    // A legacy file may instead keep its stored mathematics. Permute only
+    // endpoint x coordinates. No reconnection, relabelling or hidden braid.
+    const kept=M.clone(d);
+    for(const side of ['inputs','outputs'])m[side].forEach((k,i)=>{
+      kept.geometry.nodes[k].x=d.geometry.nodes[next[side][i]].x;
+    });
+    return {safe,drawn,next,ids,kept:M.completeRow(kept)};
+  }
+  function recover(doc,session){
+    const d=M.finish(M.validate(doc)),plan=reconcile(d);
+    if(!plan)return M.completeRow(d);
+    if(plan.safe)return plan.drawn;
+    if(session)session.reviewOrder=plan.drawn;
+    return plan.kept;
+  }
+  function start(doc){
+    const session={revision:0,past:[],future:[],events:[]};
+    session.doc=recover(doc,session);
+    return session;
+  }
+  function prepare(before,result,action){
+    if(result.format!=='weave/1'){
+      M.ensure(!G.orderChange(result.document),'This move would put the endpoints out of order.');
+      return result.document;
+    }
+    const {commands}=action;
+    let after=M.finish(result,before);
+    const plan=reconcile(after);
+    if(plan){
+      M.ensure(!commands.some(c=>c.type==='order'),'The requested order does not match the endpoint positions. Move and order them together.');
+      if(!plan.safe&&!M.same(plan.next,action.acceptOrder)){
+        const err=Error('These endpoints would trade places. Preview the change on the canvas or include the matching order command in this edit.');
+        err.boundary={...plan,original:after};
+        throw err;
+      }
+      after=plan.drawn;
+    }
+    const placing=commands.some(c=>['place_state','position_state','order_sources'].includes(c.type));
+    if(!placing&&(commands.some(c=>c.type==='load')||!M.same(before.math,after.math)))after=M.completeRow(after);
+    return after;
+  }
   const summary=c=>({
     position_state:c.order?'Place state in initial row':'Place state '+c.side+' of strand',
     order_sources:'Set initial tensor order',place_state:c.at===null?'Clear state position':'Place state in gap '+(c.at+1),
@@ -36,6 +98,7 @@ var Journal = ((M,G)=>{
       const undo=action.type==='undo',stack=undo?s.past:s.future,entry=stack.at(-1);
       M.ensure(entry,'Nothing to '+action.type);
       after=undo?entry.before:entry.after;
+      M.ensure(!G.orderChange(after),'This older snapshot needs its endpoint order reviewed. Open it from history.');
       axiom=entry.axiom;rewrite=entry.rewrite;kind=entry.kind;label=(undo?'Undo · ':'Redo · ')+entry.label;reason=historyReason(entry.reason,action.type);
       if(entry.proof){
         proof=undo?verify.reverse(entry.proof):entry.proof;
@@ -46,9 +109,7 @@ var Journal = ((M,G)=>{
       M.ensure(action.type==='edit' && Array.isArray(commands) && commands.length>0,'No edit commands');
       const result=compute(before,commands);
       const isDoc=result.format==='weave/1';
-      after=isDoc?M.finish(result,before):result.document;
-      const placing=commands.some(c=>['place_state','position_state','order_sources'].includes(c.type));
-      if(isDoc&&!placing&&(commands.some(c=>c.type==='load')||!M.same(before.math,after.math)))after=M.completeRow(after);
+      after=prepare(before,result,action);
       M.validate(after);
       const checked=isDoc?null:result.checked;
       axiom=isDoc?undefined:result.axiom;
@@ -62,18 +123,19 @@ var Journal = ((M,G)=>{
         M.ensure(axiom?item.law===(axiom.adjoint?'dagger-axiom':'axiom')&&item.id===axiom.ruleId&&item.reverse===(axiom.direction==='reverse'):item.law===law,'Provenance does not match this proof.');
       }
       reason=axiom?.reason||checked?.reason;
-      label=axiom?.label||checked?.label||batchLabel(commands);
+      label=axiom?.label||checked?.label||(action.acceptOrder?'Change endpoint order':batchLabel(commands));
       if(M.same(before,after))return s;
     }
     const event={revision:s.revision+1,at:Date.now(),actor,label,kind,reason,before,after,axiom,proof,
       rewrite:history?rewrite:kind==='verified'?commands[0].id:undefined,
       duration:Math.min(30000,Math.max(0,Number(action.duration)||0)),action:action.type};
     if(!history){s.past.push(event);s.future=[];}
+    delete s.reviewOrder;
     s.doc=after;s.revision++;s.events.push(event);
     if(s.past.length>150)s.past.shift();
     if(s.events.length>180)s.events.shift();
     return s;
   }
-  return {start,dispatch,classify,historyReason};
+  return {start,dispatch,classify,historyReason,recover,prepare,reconcile};
 })(typeof module==='object'?require('./model.js'):Model,typeof module==='object'?require('./geometry.js'):Geometry);
 if(typeof module==='object')module.exports=Journal;

@@ -118,7 +118,7 @@ Commands in one list are applied atomically. IDs must be unique across the docum
 | pull | id, t (0–1, excluding endpoints), dx, dy, optional radius. A local tug, for example t = 0.5 and dx = 45 to pull the midpoint right. |
 | reshape | id, bends. Use [] to reset, or 47 material offsets [dx,dy]. |
 | flip, types | Both take a braid id. Flip changes sign. Types sets two input object IDs in types. |
-| order | inputs and outputs, each a permutation of its boundary occurrence IDs |
+| order | inputs and outputs, each a permutation of its boundary occurrence IDs in final left-to-right position order. If a move passes another end, send the move and matching order together. An inconsistent batch is rejected atomically. |
 | place_state | id of one zero-input state, at equal to the number of input strands on its left. Use null to clear. |
 | position_state | id of a state or scalar and either a live wire ID in wire plus side (left or right), or the full initial order in order including this occurrence. Replaces missing wire references. This is a construction. Verify the result in preview before accepting. |
 | order_sources | order containing every boundary input in its existing order, interleaved with all unanchored state and scalar occurrence IDs. |
