@@ -161,7 +161,7 @@ var Strands=((M,G,Editing,Rules)=>{
     const after=M.apply(d,commands),first=G.inspect(after);
     if(!first.hits.some(h=>h.a===active||h.b===active))return null;
     if(!explicit&&G.inspect(d).hits.some(h=>h.a===active||h.b===active))return null;
-    for(const radius of [38,25,15]){
+    for(const radius of [Infinity,38,25,15]){
       try{
         let target=after,k=active;
         const result=[...commands],added=[];
@@ -178,7 +178,8 @@ var Strands=((M,G,Editing,Rules)=>{
             throw Error('No entry.');
           };
           const left=xAt(k)<xAt(h.a===k?h.b:h.a),sign=left?1:-1;
-          const cs=G.promote(target,h,sign,Math.min(radius,hits[1]?(hits[1].y-h.y)*.37:radius));
+          const cs=radius===Infinity?G.contact(target,h,sign):
+            G.promote(target,h,sign,Math.min(radius,hits[1]?(hits[1].y-h.y)*.37:radius),false);
           target=M.apply(target,cs);result.push(...cs);added.push(cs[1].id);
           const firstWire=cs.find(a=>a.type==='connect'&&a.id===k);
           ensure(firstWire.to[1]===(left?0:1),'Ambiguous sign.');
