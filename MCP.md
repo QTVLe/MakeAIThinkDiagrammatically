@@ -12,11 +12,17 @@ In the full Windows ZIP open **Weave.exe → Copy MCP setup**. The portable edit
 4. Choose **Review advice**. Read the model’s note and the separate mathematical justification computed by Weave. **Play preview** animates the right side. Esc interrupts it. A note without an eligible move has no Apply button.
 5. **Apply move** issues the normal checked human edit. Ctrl+Z restores the earlier drawing. Changing the drawing, changing the selection, a conflicting proposal, or a server restart invalidates the request. **Dismiss** clears it.
 
+### Include the picture for one request
+
+The default is structured data only. For a picture, enable **AI → Share diagram images** in the same connected tab and keep agent access unpaused. This permits trusted connected MCP clients to request images. Choose **Ask Codex**, tick **Also send one diagram image** in that request and use **Ask with image**. The checkbox starts clear every time.
+
+A separate one-time credential can then read **get_verification** and one **get_canvas** result for the committed, fitted drawing. The PNG contains labels, highlights and selection. The tool also returns the checked term and diagnostics. It cannot request a desktop screenshot, an alternate viewport, an unapplied proposal or a second picture. Disabling image sharing expires a pending visual request. Review the advice first if you want to use it. Data already transmitted cannot be recalled. Disable image sharing afterward if no longer needed.
+
 ### Scope and lifetime
 
 Only the authenticated same-origin canvas can prepare and confirm a request. Preparation creates a single-use confirmation for this tab, room, revision and selection, valid for two minutes. Confirmation starts the fixed helper with a fixed prompt. The caller cannot choose a command, model prompt, path or endpoint. The local room runs one consultation at a time. A login check happens off the drawing thread.
 
-A temporary credential under the active project profile authorizes only `get_diagram` without wire geometry, `get_selection` without cursors or other agent messages, and `find_rewrites` for the approved selection. The stdio adapter cannot fall back to normal agent credentials. The server checks each read, compares completed tool events with the reads it saw, and destroys the credential on exit, expiry, failure or cancellation. Advice stays in this tab and server memory for up to 15 minutes after completion. No advice file is required. Closing the tab requests dismissal.
+By default a temporary credential under the active project profile authorizes only `get_diagram` without wire geometry, `get_selection` without cursors or other agent messages, and `find_rewrites` for the approved selection. The stdio adapter cannot fall back to normal agent credentials. The server checks each read, compares completed tool events with the reads it saw, and destroys the credential on exit, expiry, failure or cancellation. Advice stays in this tab and server memory for up to 15 minutes after completion. No advice file is required. Closing the tab requests dismissal.
 
 The client returns a [data-only note](FORMAT.md), never a diagram command. The server and browser check the suggestion independently. Clicking Apply sends a human edit bound to the exact reviewed move and the original revision. General agent access settings never expand the inbox credential.
 
@@ -75,11 +81,11 @@ Use the same revision for all reads that accept it. On stale or busy replies, wa
 | `compare_diagrams` | A full `target` drawing, optional `source` and recommended `revision`. Uses structural laws. The default source is the current board. |
 | `compare_in_theory` | Same documents and a required `revision`. Checks against the current room’s typed presentation. A user-axiom proof is conditional. A finite counterexample must satisfy every current equation. |
 
-**Image consent.** Ask the human to choose **AI → Share diagram images** in one connected tab. The browser renders the diagram layer for that request. Surrounding UI, unrelated tabs and the desktop are excluded. Images stay out of the event log. Close the sharing tab or switch off sharing to revoke. The receiver may retain images or forward them to a provider. The built-in read-only Codex inbox never gets this tool.
+**Image consent.** Ask the human to choose **AI → Share diagram images** in one connected tab. The browser renders the diagram layer for that request. Surrounding UI, unrelated tabs and the desktop are excluded. Images stay out of the event log. Close the sharing tab or switch off sharing to revoke. The receiver may retain images or forward them to a provider. The read-only inbox has an additional, per-request opt-in for one fitted image.
 
 For example, in a fresh Naturality room at r0, read `get_selection`, `get_verification({"revision":0})` and, if enabled, `get_canvas({"revision":0})`. Call `find_rewrites` with `ids:["F","G"]`. Preview the exact returned slide via `apply_rewrite`. Read `get_verification` again at r0 and supply the returned preview ID to `get_canvas`. Only after the user accepts it should the live term change. Expect r1 and request `get_proof({"revision":1,"fromRevision":0})`. A second write against r0 must fail.
 
-**Reproducing the tests.** `node tests/canvas.cjs` and `node tests/models.cjs` use a scripted MCP client with a disposable browser. The separate Windows command `node tests/codex-live.cjs --use-existing-account-once` explicitly opts into one real recommendation using the installed client's account allowance, restricted to a fresh built-in Naturality example. Its browser driver exercises the consent, preview, Apply, stale rejection and Undo controls. Only the advice comes from the model. The ordinary regression suite never runs this account test.
+**Reproducing the tests.** `node tests/canvas.cjs`, `node tests/models.cjs` and `node tests/vision.cjs` use a scripted MCP client with a disposable browser. The separate Windows command `node tests/codex-live.cjs --use-existing-account-once` explicitly opts into one real recommendation using the installed client's account allowance, restricted to a fresh built-in Naturality example. Its browser driver exercises the consent, preview, Apply, stale rejection and Undo controls. Only the advice comes from the model. Add `--with-image` only to test one approved sample PNG and its corresponding typed term with that client. Both account modes use a temporary test profile. The ordinary regression suite never runs this account test.
 
 ## Tool protocol
 

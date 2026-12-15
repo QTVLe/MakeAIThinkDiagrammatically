@@ -6,7 +6,7 @@ const AdviceInbox=(()=>{
   const active=state=>['starting','checking','asking'].includes(state);
   const scope=ids=>ids.length?`${ids.length} selected · ${ids.slice(0,5).join(', ')}${ids.length>5?'…':''}`:'Whole drawing';
   const same=a=>live?.ready&&live.roomId===a.roomId&&s.revision===a.revision&&a.selection.length===selected.length&&
-    selected.every(k=>a.selection.includes(k))&&!live.proposal&&!live.run;
+    selected.every(k=>a.selection.includes(k))&&!live.proposal&&!live.run&&(!a.visual||live.sharing&&live.access!=='paused');
   function draw(){
     $('#ai').classList.toggle('reply',item?.state==='ready');
     AdviceUI.refreshStatus();
@@ -72,7 +72,7 @@ const AdviceInbox=(()=>{
     item=request;item.state='starting';
     dialog.close();draw();
     try{
-      const result=await live.post('advice_start',{id:request.id,consent:'ask-once',revision:request.revision});
+      const result=await live.post('advice_start',{id:request.id,consent:request.visual?'ask-once-with-canvas':'ask-once',revision:request.revision});
       update(request,result);
     }catch(e){
       if(item!==request)return;
@@ -92,7 +92,8 @@ const AdviceInbox=(()=>{
       <div class="adviceScope"><div>${theoryThumb(s.doc,selected)}</div>
         <div><strong>${esc(s.doc.title||'Drawing')}</strong><p>Revision ${s.revision}</p><span>${esc(scope(selected))}</span></div></div>
       <p>This sends the <b>whole diagram</b>, labels, signature, rules and selection to your signed-in Codex account for one recommendation. It uses your existing Codex allowance.</p>
-      <p>The local bridge provides three read-only tools. Weave checks the move here. Only you can apply it.</p>
+      <p>Weave checks any recommended move here. Only you can apply it.</p>
+      <div id="askView"></div>
       <details><summary>What happens next?</summary><p>Keep the selection and drawing unchanged until you review the reply. You can stop the request. Data already sent cannot be recalled. This tab keeps the reply temporarily.</p></details>
       <div class="actions">${btn('close','','Cancel')}<button type="button" class="primary" id="askOnce" disabled>${icon('stars')}Ask once</button></div>
       </div>`);
@@ -103,6 +104,15 @@ const AdviceInbox=(()=>{
       const result=await live.post('advice_prepare',request);
       if(confirmation!==request||!dialog.open||button!==$('#askOnce')){discard(result.id);return;}
       request.id=result.id;
+      if(result.canInclude&&live.sharing){
+        $('#askView').innerHTML='<label class="includeFrame"><input type="checkbox" id="includeFrame"><span><strong>Also send one diagram image</strong><small>Include a fitted PNG with selection and highlights, plus the exact typed term and checker result. No other windows or tabs.</small></span></label>';
+        const box=$('#includeFrame');
+        box.onchange=e=>{
+          if(!e.isTrusted||request!==confirmation){box.checked=!!request.visual;return;}
+          request.visual=box.checked;button.disabled=!same(request);
+          button.textContent=box.checked?'Ask with image':'Ask once';
+        };
+      }else $('#askView').innerHTML='<small>Structured data only. Enable Share diagram images in this tab to include a picture on request.</small>';
       if(same(request))button.disabled=false;
       else refresh();
     }catch(e){if(request===confirmation&&dialog.open)$('#error').textContent=e.message;}
@@ -116,18 +126,18 @@ const AdviceInbox=(()=>{
       <h3>${esc(title)}</h3><div role="status">${body}</div>${footer}</div>`;
     if(!a)return card('Read-only advice',`<p>Get one checked move for ${selected.length?'your selection':'this drawing'} with your existing Codex account.</p>${ask('Ask Codex')}`);
     if(active(a.state)){
-      const progress=a.reads?.length||0;
+      const progress=a.reads?.length||0,total=a.visual?5:3;
       return card(a.state==='asking'?'Asking Codex…':'Checking Codex…',`
         <p>${esc(scope(a.selection))} · r${a.revision}</p>
-        <div class="adviceProgress" aria-hidden="true">${[0,1,2].map(i=>`<i class="${i<progress?'done':''}"></i>`).join('')}</div>
-        <p>${progress===3?'All three reads complete. Waiting for a recommendation.':'Keep the drawing and selection unchanged.'}</p>
+        <div class="adviceProgress" aria-hidden="true">${Array.from({length:total},(_,i)=>`<i class="${i<progress?'done':''}"></i>`).join('')}</div>
+        <p>${progress===total?'All reads complete. Waiting for a recommendation.':a.visual?'One image approved. Keep this drawing and selection unchanged.':'Keep the drawing and selection unchanged.'}</p>
         ${btn('dismissAdvice','stop','Stop request','','outline full')}`);
     }
     if(a.state==='ready'){
       const match=a.note.rewrite&&Rules.find(s.doc,a.selection).find(m=>m.id===a.note.rewrite);
       return card('Advice ready',`<strong>${esc(match?.label||'A note about this selection')}</strong><p>${esc(scope(a.selection))} · r${a.revision}</p>
         <div class="row">${btn('reviewAdvice','compare','Review advice','','primary')}${drop}</div>
-        <details class="adviceReceipt"><summary>3 read-only tools</summary><p>${esc(a.version)} · ${esc(a.reads.join(', '))}</p></details>`);
+        <details class="adviceReceipt"><summary>${a.visual?'5 read-only tools · one image':'3 read-only tools'}</summary><p>${esc(a.version)} · ${esc(a.reads.join(', '))}</p></details>`);
     }
     return card(a.state==='expired'?'Advice expired':'Advice unavailable',`<p>${esc(a.problem)}</p><div class="row">${ask('Ask again')}${drop}</div>`);
   }

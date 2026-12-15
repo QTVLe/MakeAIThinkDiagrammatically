@@ -41,7 +41,7 @@ With Node.js 22+ installed, double-click **Launch Weave.cmd** on Windows or run 
 
 For a model-free demonstration, select **Naturality**, then run **Try MCP demo.cmd** or `node demo.cjs`. Review the proposed slide in the browser. A connected MCP client can read the diagram and checker result, request an opt-in diagram image, propose changes at a specific revision and retrieve the resulting proof. Use **Preview first**. Press Escape to interrupt a demonstration.
 
-The optional **Ask Codex** workflow uses an installed, signed-in client for a single read-only recommendation and may consume the account’s allowance. Clients can send diagram data to providers. Keep the room on loopback. Never share session folders or credentials.
+The optional **Ask Codex** workflow uses an installed, signed-in client for a single read-only recommendation and may consume the account’s allowance. For visual advice, first enable **Share diagram images** and then choose **Also send one diagram image** when asking. The picture option starts off for each request. Clients can send diagram data to providers. Keep the room on loopback. Never share session folders or credentials.
 
 ## Develop and test
 

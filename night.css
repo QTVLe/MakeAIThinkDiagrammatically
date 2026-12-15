@@ -116,6 +116,19 @@ dialog .mapOption[hidden]{display:none}
 }
 @media(max-width:359px){#tools button{min-width:29px}#tools .divider{display:none}}
 .compareTheory{margin:14px 0}
+html[data-theme=dark] :is(.sig span,.sig .tensor,.connection,#drawer .connection,.adviceConsent p,.adviceConsent details,.adviceSteps ol,.localSteps){color:var(--quiet)}
+html[data-theme=dark] :is(.adviceScope,.noRules,.noRules button,.compareRule>div:last-child){background:var(--raised);color:var(--ink);border-color:#3b506e}
+html[data-theme=dark] .noRules button{background:var(--soft);color:#b2caff}
+html[data-theme=dark] :is(#drawer .advicePanel h3,.adviceSteps summary,.advicePanel summary,.adviceConsent summary,.adviceScope span){color:#cfbdfc}
+html[data-theme=dark] .adviceReview .localWitness{color:#80dcc0}
+html[data-theme=dark] .adviceProgress i{background:#575078}
+html[data-theme=dark] .adviceProgress .done{background:#b7acff}
+html[data-theme=dark] .adviceScope svg{border-radius:8px}
+html:not([data-theme=dark]) :is(.sig span,.sig .tensor,.sideFoot kbd){color:#576985}
+#askView{line-height:1.5}
+#askView .includeFrame{margin:12px 0;display:flex;align-items:flex-start;gap:10px;border-radius:12px;background:var(--soft);color:var(--ink);padding:12px;cursor:pointer}
+#askView .includeFrame input{width:20px;height:20px;padding:0;margin:1px 0 0;flex:none;accent-color:#436ed2}
+#askView .includeFrame small{display:block;margin-top:3px;color:var(--muted);font-size:13px;font-weight:400}
 .scalarValues{display:flex;gap:6px;flex-wrap:wrap}
 .scalarValues span{padding:5px 9px;border-radius:7px;background:rgba(127,136,165,.14);font:600 14px/1.4 ui-monospace,monospace;overflow-wrap:anywhere}
 .modelEvidence p{font:inherit;line-height:1.5;white-space:normal}.proofFigures b{font:24px Georgia,serif}.proofNotice strong+p::first-letter{text-transform:uppercase}

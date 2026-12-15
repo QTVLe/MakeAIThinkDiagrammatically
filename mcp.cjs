@@ -44,9 +44,15 @@ const demoCommand={oneOf:[...commandSchema.oneOf,object({type:{const:'apply_rule
 const tools=[];
 const slot=process.env.WEAVE_ADVICE_SLOT;
 const inspectOnly=slot!==undefined||process.env.WEAVE_INSPECT_ONLY==='1';
-const adviceTools=['get_diagram','get_selection','find_rewrites'];
+const visualAdvice=slot!==undefined&&process.env.WEAVE_ADVICE_VIEW==='1';
+const adviceTools=['get_diagram','get_selection','find_rewrites',...(visualAdvice?['get_verification','get_canvas']:[])];
 function register(name,description,properties={},required=[],readOnly=true){
   if(inspectOnly&&(!readOnly||!adviceTools.includes(name)))return;
+  if(visualAdvice&&name==='get_canvas'){
+    description='One approved diagram-only image of this exact live revision with its typed term. Request just once.';
+    properties={revision,framing:{const:'fit'}};
+  }
+  if(visualAdvice&&name==='get_verification')required=['revision'];
   tools.push({name,description,inputSchema:object(properties,required),annotations:{readOnlyHint:readOnly,openWorldHint:false}});
 }
 register('get_diagram','Read current revision, ordered graph, human selection, type and drawing issues. Set geometry to include positions and bends.',{geometry:{type:'boolean'}});
@@ -98,7 +104,7 @@ async function processMessage(m) {
     case 'initialize':
       result={protocolVersion:versions.includes(m.params?.protocolVersion)?m.params.protocolVersion:versions[0],
         capabilities:{tools:{listChanged:false}},serverInfo:{name:'weave',version:'3.0.0'},
-        instructions:inspectOnly?'Read-only advice session. Inspect get_diagram, get_selection and find_rewrites. Return a recommendation to the user. No write or preview tools are available.':'Start with get_diagram and get_verification. If opted in, get_canvas returns an image of that revision. Inspect get_proof for checked chains. Use stable occurrence IDs and explicit signed braids. Check humanGesture and revision. Use previews unless directed to edit. Read get_diagram again after approval.'};break;
+        instructions:inspectOnly?'Read-only advice session. Inspect '+adviceTools.join(', ')+'. Return a recommendation to the user. No write or preview tools are available.':'Start with get_diagram and get_verification. If opted in, get_canvas returns an image of that revision. Inspect get_proof for checked chains. Use stable occurrence IDs and explicit signed braids. Check humanGesture and revision. Use previews unless directed to edit. Read get_diagram again after approval.'};break;
     case 'ping':result={};break;
     case 'tools/list':result={tools};break;
     case 'tools/call':{

@@ -38,7 +38,7 @@ function launch({port=PORT,folder=runtime,advisor}={}) {
   }});
   images=new (require('./canvas-link.cjs').CanvasLink)(room,clients);
   let base;
-  inbox=new Inbox({room,folder,port:()=>server.address().port,advisor});
+  inbox=new Inbox({room,folder,port:()=>server.address().port,advisor,images});
   const server=http.createServer(async(req,res)=>{
     const reply=(code,value,type='application/json')=>{
       res.writeHead(code,{'Content-Type':type+'; charset=utf-8'});
@@ -82,7 +82,7 @@ function launch({port=PORT,folder=runtime,advisor}={}) {
         chunks.push(buf);
       }
       const a=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if(advice)return reply(200,inbox.read(a));
+      if(advice)return reply(200,await inbox.read(a));
       if(typeof a?.op==='string'&&a.op.startsWith('advice_')){
         if(role!=='human')return reject();
         return reply(200,inbox.handle(a));

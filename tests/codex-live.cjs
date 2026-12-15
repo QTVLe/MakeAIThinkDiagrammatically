@@ -8,8 +8,9 @@ const {root,runDir,delay}=require('./browser.cjs');
 const {exercise}=require('./inbox.cjs');
 const match=/http:\/\/127\.0\.0\.1:\d+\//;
 (async()=>{
-  if(process.argv.length!==3||process.argv[2]!=='--use-existing-account-once'){
-    console.log('No client was started. --use-existing-account-once requests one live Codex recommendation about the built-in Naturality sample using the existing ChatGPT account and its allowance.');return;
+  const visual=process.argv.length===4&&process.argv[3]==='--with-image';
+  if((process.argv.length!==3&&!visual)||process.argv[2]!=='--use-existing-account-once'){
+    console.log('No client was started. --use-existing-account-once requests one live Codex recommendation about the built-in Naturality sample using the existing ChatGPT account and its allowance. Appending --with-image explicitly includes one PNG of the sample and its checked term.');return;
   }
   assert.equal(process.platform,'win32','Windows launcher required.');
   fs.mkdirSync(runDir,{recursive:true});
@@ -30,9 +31,10 @@ const match=/http:\/\/127\.0\.0\.1:\d+\//;
     const port=JSON.parse(fs.readFileSync(access)).port;
     assert.equal(+new URL(url).port,port);
     assert.ok(!fs.existsSync(path.join(folder,'session.json')),'Unexpected existing state.');
-    await exercise(url,folder);
+    if(visual)await require('./vision.cjs').exerciseVisual(url,folder);
+    else await exercise(url,folder);
     const s=JSON.parse(fs.readFileSync(path.join(folder,'session.json'),'utf8'));
-    const event=s.events.find(e=>e.revision===1);
+    const event=s.events.find(e=>e.revision===(visual?2:1));
     const result=require('../verification').against(event.proof,event.after);
     assert.ok(result.valid&&result.current&&result.scope==='free');
     assert.equal(result.trace[0].law,'naturality');
