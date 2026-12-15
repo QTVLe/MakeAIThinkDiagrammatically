@@ -413,3 +413,90 @@ var StrandUI=(()=>{
   }
   return {bind,objectTools,track,turnTarget,join,automatic,commit,drop,tile,halo,options,suggestion,gapHint,repair,explain,wireHelp,crossingRepair,settings};
 })();
+
+// Hit the mathematical pieces under the visible ink. Transparent backing
+// rectangles, captions and enlarged port handles are not extra erase targets.
+const Eraser=(()=>{
+  const radius=device=>device==='touch'?15:device==='pen'?8:10;
+  const hardware=e=>e.pointerType==='pen'&&e.button===5;
+  function targets(d){
+    const items=[];
+    function path(id,ps,tail=false){
+      const xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);
+      items.push({id,ps,tail,box:{left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)}});
+    }
+    for(const n of d.math.nodes){
+      const p=d.geometry.nodes[n.id];
+      if(M.boundary(n))continue;
+      if(n.kind==='braid'){
+        for(const i of [0,1])path(n.id,G.strand(d,n,i));
+        continue;
+      }
+      const arc=Duals.curve(d,n);
+      if(arc){
+        const s=arc==='cup'?1:-1,half=(p.width-40)/2;
+        path(n.id,Array.from({length:49},(_,i)=>{
+          const t=i/48;return {x:p.x+half*(2*t*t*(3-2*t)-1),y:p.y+s*p.height*(.5-3*1.17*t*(1-t))};
+        }));
+      }else items.push({id:n.id,box:G.rect(p)});
+    }
+    for(const w of d.math.wires){
+      const tail=!!(d.geometry.nodes[w.from[0]].tip||d.geometry.nodes[w.to[0]].tip);
+      path(w.id,G.points(d,w),tail);
+    }
+    for(const n of d.math.nodes)if(M.boundary(n)&&!Strands.movingEnd(d,n.id))items.push({id:n.id,box:G.rect(d.geometry.nodes[n.id],4)});
+    return items;
+  }
+  function hit(g,q){
+    let distance=g.radius,match;
+    for(const item of g.targets){
+      const b=item.box;
+      if(q.x+distance<b.left||q.x-distance>b.right||q.y+distance<b.top||q.y-distance>b.bottom)continue;
+      const near=item.ps?G.nearest(item.ps,q).distance:Math.hypot(
+        q.x-G.clamp(q.x,b.left,b.right),q.y-G.clamp(q.y,b.top,b.bottom));
+      if(near<distance){distance=near;match=item;}
+    }
+    if(match?.tail)g.shortEnd=true;
+    else if(match)g.erase.add(match.id);
+  }
+  function cursor(p,device='mouse'){
+    const r=radius(device)/view.z;
+    $('#overlay').innerHTML='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+r+'" fill="#ef595b" fill-opacity=".22" stroke="#f87978" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/>';
+  }
+  function begin(g,e,d){
+    g.kind='erase';g.erase=new Set();g.original=d;g.revision=s.revision;g.radius=radius(e.pointerType)/view.z;
+    g.targets=targets(d);g.last=g.p;track(g,e,g.p);
+  }
+  function track(g,e,q){
+    const count=g.erase.size;
+    for(const event of [...(e.getCoalescedEvents?.()||[]),e]){
+      const p=event===e?q:pointer(event);
+      const steps=Math.min(360,Math.max(1,Math.ceil(G.dist(g.last,p)/(.64*g.radius))));
+      for(let i=1;i<=steps;i++)hit(g,{x:G.mix(g.last.x,p.x,i/steps),y:G.mix(g.last.y,p.y,i/steps)});
+      g.last=p;
+    }
+    if(g.erase.size!==count){
+      const cmd={type:'remove',ids:[...g.erase]};
+      const after=M.finish(M.apply(g.original,cmd),g.original);
+      paint(after,true);
+    }
+    cursor(q,g.pointerType);
+  }
+  function finish(g,ms){
+    if(s.revision!==g.revision||s.doc!==g.original){
+      message('The drawing changed. The eraser stroke was cancelled.');return false;
+    }
+    if(!g.erase.size){
+      if(g.shortEnd)message('This short end belongs to its box. Edit the box signature to remove the port.',4400);
+      return false;
+    }
+    const ids=[...g.erase];
+    return StrandUI.commit({commands:[{type:'remove',ids}],keys:[],title:'Erased '+ids.length+(ids.length===1?' piece':' pieces')},ms);
+  }
+  function toggle(){
+    if(preview)return message('Return to the live drawing to erase.');
+    if(tool==='erase'){setTool('select');return;}
+    additive=false;select([]);setTool('erase');board.focus({preventScroll:true});
+  }
+  return {begin,track,finish,cursor,hardware,toggle};
+})();

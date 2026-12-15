@@ -15,6 +15,10 @@ body #drawing .port.curveJoint circle{opacity:0}
 body #drawing .port.curveJoint{cursor:grab}
 #rowMap .diagramThumb{height:clamp(132px,27vh,275px);width:100%;margin:8px auto}
 #rowResult details{margin:12px 0}#rowResult summary{font-weight:600;cursor:pointer}
+#tools button[data-act=erase].active,html[data-theme=dark] #tools button[data-act=erase].active{background:#ae3948;color:white}
+#canvas #board.erasing:not(.pan),#canvas #board.erasing:not(.pan) *{cursor:crosshair}
+#canvas #board.erasing .port{opacity:0}
+#canvas #board.erasing :is(.piece,.wire):hover :is(.halo,.turnHalo,.braidBack,.boundaryBack){opacity:0}
 .strandWarning{cursor:pointer}
 .strandWarning:hover circle{stroke:#ffd99c;stroke-width:3}
 .crossFix .compareRule .diagramThumb{height:clamp(120px,28vh,280px);margin-top:5px}

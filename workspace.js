@@ -122,7 +122,8 @@ function updateContext(){
   const d=doc(),n=selected.length===1?M.node(d,selected[0]):null;
   let html='';
   if(!selected.length)additive=false;
-  if(tool==='ink')html=Pen.bar(d);
+  if(tool==='erase')html='<span class="tag">Tap or sweep</span>'+btn('select','check','Done','Finish erasing (V)');
+  else if(tool==='ink')html=Pen.bar(d);
   else if(connector)html='<span class="tag">Tap another port</span>'+(!M.boundary(M.node(s.doc,connector.p[0]))?btn('oneBoundary','plus','Boundary','Preview a matching boundary'):'')+btn('cancel','close','','Cancel connection (Esc)');
   else if(placing)html=`<span class="tag">Place on canvas</span>`+btn('cancel','close','','Cancel placement (Esc)');
   else if(selected.length) {
@@ -378,6 +379,7 @@ function guide(){
     <span>Find a piece or action</span><kbd>/ · Ctrl + K</kbd>
     <span>Place here</span><kbd>Right-click background</kbd>
     <span>Draw a strand, U or box</span><kbd>D · Pen tool</kbd>
+    <span>Erase by tapping or sweeping</span><kbd>Shift + E</kbd>
     <span>Return to selection</span><kbd>V</kbd>
     <span>Join short ends</span><kbd>Tap two ports · Drag</kbd>
     <span>Insert a matching box</span><kbd>Drop onto wire</kbd>
@@ -485,12 +487,15 @@ function place(piece,p,free=false){
 function setTool(name) {
   stopConnector();
   tool=name;placing=null;
+  $('#overlay').innerHTML='';
+  board.classList.toggle('erasing',tool==='erase');
+  $('#tools [data-act=erase]').setAttribute('aria-pressed',String(tool==='erase'));
   $('#board').classList.toggle('inking',tool==='ink');
-  $('#paletteHint').textContent=tool==='ink'?'Draw a strand, join compatible ends with a U, or outline a box. Pinch to zoom.':
+  $('#paletteHint').textContent=tool==='erase'?'Tap a piece or sweep over several. Lift to erase. Undo restores the whole stroke.':tool==='ink'?'Draw a strand, join compatible ends with a U, or outline a box. Pinch to zoom.':
     'Drag a strand to a port or another end. Pull over to cross. Set automatic turns and crossings in Canvas preferences.';
   $('#tools [data-act=ink]').setAttribute('aria-pressed',String(tool==='ink'));
   setVisible('#empty',doc().math.nodes.length===0&&tool!=='ink');
-  for(const a of ['select','pan','ink'])$(`[data-act=${a}]`).classList.toggle('active',a===tool);
+  for(const a of ['select','pan','ink','erase'])$(`[data-act=${a}]`).classList.toggle('active',a===tool);
   viewport();updateContext();
 }
 function arm(piece){
@@ -794,7 +799,7 @@ const actions={
   open:()=>{dialog.close();$('#file').click();},
   rename:()=>modal('Rename diagram',labelField(doc().title,'Title'),fd=>edit({type:'title',title:fd.get('name').trim()})),
   save:Lab.saveLive,
-  select:()=>setTool('select'),pan:()=>setTool('pan'),cancel,
+  select:()=>setTool('select'),erase:Eraser.toggle,pan:()=>setTool('pan'),cancel,
   undo:()=>Lab.historyChange('undo'),redo:()=>Lab.historyChange('redo'),
   in:()=>zoom(1.2),out:()=>zoom(1/1.2),scale:()=>zoom(1/view.z),fit:()=>fit(),
   duplicate:()=>{if(copySelection())paste();},delete:()=>{if(selected.length)edit({type:'remove',ids:selected},[]);},
@@ -850,7 +855,7 @@ function startGesture(e) {
   if(lastTap&&(lastTap.revision!==s.revision||lastTap.device!==e.pointerType||
     e.button!==0||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey||additive||
     e.target.closest('[data-key]')?.dataset.key!==lastTap.k))lastTap=null;
-  if(gesture||e.button>1||dialog.open)return;
+  if(gesture||e.button>1&&!Eraser.hardware(e)||dialog.open)return;
   if(live && (!live.ready || live.pending))return;
   const tile=e.target.closest('[data-place]'),onBoard=board.contains(e.target);
   if(!tile && !onBoard)return;
@@ -864,17 +869,20 @@ function startGesture(e) {
     if(onBoard)target=document.elementFromPoint(e.clientX,e.clientY)||board;
   }
   if(tile && narrow())togglePalette(false);
-  if(onBoard&&target.closest('[data-fix-wire]')){
+  const erasing=onBoard&&(tool==='erase'||Eraser.hardware(e));
+  if(onBoard&&!erasing&&target.closest('[data-fix-wire]')){
     e.preventDefault();return StrandUI.wireHelp(target.closest('[data-fix-wire]').dataset.fixWire);
   }
-  if(onBoard && target.closest('[data-hit]'))return resolveCross(+target.closest('[data-hit]').dataset.hit);
+  if(onBoard&&!erasing && target.closest('[data-hit]'))return resolveCross(+target.closest('[data-hit]').dataset.hit);
   e.preventDefault();
   board.focus({preventScroll:true});
   const g={pointer:e.pointerId,pointerType:e.pointerType,start:performance.now(),screen:local(e),p:pointer(e),view:{...view},prior:[...selected],shift:e.shiftKey||e.ctrlKey||e.metaKey||additive,moved:false};
   const el=target.closest('[data-key]'),port=target.closest('[data-port]');
   const d=doc(),k=el?.dataset.key||port?.dataset.owner;
   if(tile){stopConnector();g.kind='place';g.piece={...tile.dataset};}
-  else if(space||tool==='pan'||e.button===1||tool==='ink'&&e.pointerType==='touch'&&!Pen.fingerDraws())g.kind='pan';
+  else if(space||e.button===1)g.kind='pan';
+  else if(erasing){stopConnector();Eraser.begin(g,e,d);}
+  else if(tool==='pan'||tool==='ink'&&e.pointerType==='touch'&&!Pen.fingerDraws())g.kind='pan';
   else if(tool==='ink'){
     if(!Pen.active(d)){actions.object();return;}
     Pen.begin(g,d);
@@ -920,7 +928,8 @@ function trackGesture(e){
   const g=gesture,q=pointer(e),p=local(e),d=s.doc;
   hoverPoint=q;
   if(!g){
-    if(connector && board.contains(e.target))showConnector(connector,q);
+    if(tool==='erase'&&board.contains(e.target)&&!preview&&!space)Eraser.cursor(q,e.pointerType);
+    else if(connector && board.contains(e.target))showConnector(connector,q);
     else if(placing)placementGhost(placing,q,e.altKey);
     else if(board.contains(e.target)){
       const k=e.target.closest('[data-key]')?.dataset.key||e.target.closest('[data-owner]')?.dataset.owner;
@@ -938,6 +947,7 @@ function trackGesture(e){
     if(prior){$('#overlay').innerHTML='';paint(d,true);}
   }
   switch(g.kind){
+    case 'erase':Eraser.track(g,e,q);break;
     case 'ink':Pen.track(g,e,q);break;
     case 'place':placementGhost(g.piece,q,e.altKey);break;
     case 'pan':view.fit=false;view.x=g.view.x+p.x-g.screen.x;view.y=g.view.y+p.y-g.screen.y;viewport();break;
@@ -980,7 +990,9 @@ function endGesture(e){
   gesture=null;$('#overlay').innerHTML='';
   const inBoard=pos.x>=0 && pos.x<=canvas.clientWidth && pos.y>=0 && pos.y<=canvas.clientHeight;
   let edited=false;
-  if(g.kind==='ink'){
+  if(g.kind==='erase'){
+    if(inBoard)edited=Eraser.finish(g,ms);
+  }else if(g.kind==='ink'){
     if(inBoard)edited=Pen.finish(g,ms,e.altKey);
   }else if(g.kind==='place'){
     if(g.moved && inBoard)place(g.piece,q,e.altKey);
@@ -1059,7 +1071,7 @@ function keyboard(e){
     return;
   }
   if(key==='escape' && Motion.active){Motion.stop();if(!live?.run)return;}
-  if(key==='escape'){if(live?.run){actions.stop();return;}if(live?.mode==='proposal'){actions.preview();return;}if(gesture||placing||connector)cancel();else if(tool==='ink')setTool('select');else if(additive){additive=false;updateContext();}else if(drawer)toggleDrawer('');else select([]);return;}
+  if(key==='escape'){if(live?.run){actions.stop();return;}if(live?.mode==='proposal'){actions.preview();return;}if(gesture||placing||connector)cancel();else if(tool==='ink'||tool==='erase')setTool('select');else if(additive){additive=false;updateContext();}else if(drawer)toggleDrawer('');else select([]);return;}
   if(gesture)return;
   if(!mod && !e.altKey && (key==='['||key===']'||key==='{'||key==='}')){
     e.preventDefault();cycleSelection(key==='['||key==='{'?-1:1,e.shiftKey);return;
@@ -1074,7 +1086,7 @@ function keyboard(e){
     a:()=>select(allKeys(doc())),c:()=>{if(copySelection())message('Selection copied',1100);},v:paste,d:actions.duplicate
   }:{
     delete:actions.delete,backspace:actions.delete,x:actions.flip,f:actions.fit,p:actions.palette,h:()=>toggleDrawer('history'),
-    '/':actions.quick,'?':guide,k:actions.proof,b:actions.sketchbook,e:actions.equations,r:actions.reference,t:actions.theory,m:actions.moves,d:actions.ink,v:actions.select,'+':actions.in,'=':actions.in,'-':actions.out,'0':actions.fit
+    '/':actions.quick,'?':guide,k:actions.proof,b:actions.sketchbook,e:e.shiftKey?actions.erase:actions.equations,r:actions.reference,t:actions.theory,m:actions.moves,d:actions.ink,v:actions.select,'+':actions.in,'=':actions.in,'-':actions.out,'0':actions.fit
   };
   if(Object.hasOwn(shortcuts,key)){e.preventDefault();shortcuts[key]();return;}
   const dir={arrowright:[1,0],arrowleft:[-1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
