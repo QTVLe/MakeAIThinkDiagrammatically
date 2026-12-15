@@ -480,7 +480,10 @@ var Kernel = (() => {
           fields(item,['rule','result']);fields(w,['law']);
           const result=typed(env,item.result);
           if(w.law==='interchange')insist(identical(env,current,result),'The two terms do not agree by interchange.');
-          else insist(decide(env,current,result).status==='equal','Artin comparison failed.');
+          else {
+            const claim=decide(env,current,result);
+            insist(claim.status==='equal'&&claim.law==='artin','Artin comparison failed. Use interchange for identical ordered terms.');
+          }
           if(position===focus)detail={step:position,law:w.law,before:prior,after:result};
           current=result;
         }else{

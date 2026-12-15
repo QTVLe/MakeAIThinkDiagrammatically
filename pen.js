@@ -20,7 +20,7 @@ var Pen=(()=>{
     if(!s.doc.math.objects.length){actions.object();return;}
     if(!seen){
       seen=true;
-      message('Draw a strand or a U-turn. Outline a box to pick a morphism. V returns to selection.',4300);
+      message('Draw a line, a U or a wave. Outline a box to pick a morphism. V returns to selection.',4300);
     }
   }
   function begin(g,d,key){
@@ -72,6 +72,17 @@ var Pen=(()=>{
       try{marker=StrandUI.halo({...target,title:Duals.pairing(s.doc,target.ends).title});}
       catch(error){marker=StrandUI.halo({...target,title:error.message,blocked:true});}
     }
+    if(!marker&&!snap&&!e.altKey&&StrandUI.settings.turns&&g.ink.length>=3){
+      const turns=inkTurns(g),n=turns.length,span=q.x-g.p.x;
+      if(n&&Math.abs(span)*view.z>18){
+        const {base,power}=Duals.level(s.doc,g.inkObject);
+        const next=power+(n%2?(turns[0].cap?1:-1)*Math.sign(span):0);
+        const o=s.doc.math.objects.find(o=>o.dual?.base===base&&o.dual.power===next);
+        const count=Math.abs(next),mark=next>0?'ᴿ':'ᴸ';
+        const destination=o?M.label(s.doc,o.id):M.label(s.doc,base)+(count<4?mark.repeat(count):mark+'('+count+')');
+        marker=StrandUI.halo({pos:q,title:(n===1?(turns[0].cap?'Evaluation':'Coevaluation'):n+' turns')+' · '+destination});
+      }
+    }
     const color=M.color(s.doc,g.inkObject),width=(3.2+(e.pointerType==='pen'?e.pressure*2.7:1))/view.z;
     const path=g.ink.map(p=>Math.round(p.x*10)/10+','+Math.round(p.y*10)/10).join(' ');
     $('#overlay').innerHTML='<polyline fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" opacity=".9" points="'+path+'"/>'+
@@ -118,46 +129,16 @@ var Pen=(()=>{
     };
     $('#inkNew').onclick=()=>{dialog.close();generatorDialog(null,false,p);};
   }
-  function uTurn(d,ps,object){
-    const a=ps[0],b=ps.at(-1),ys=ps.map(p=>p.y);
-    const lo=Math.min(...ys),hi=Math.max(...ys),h=hi-lo;
-    const cap=hi-Math.max(a.y,b.y)>.60*h,cup=Math.min(a.y,b.y)-lo>.60*h;
-    if(!cap&&!cup)return null;
-    const width=Math.abs(b.x-a.x);
-    if(h*view.z<40||width*view.z<36||width<34||h<48)return null;
-    const i=a.x<b.x?0:1,side=i?'left':'right',mid=ys.indexOf(cap?hi:lo);
-    if(mid<2||mid>ps.length-3)return null;
-    const sign=cap?1:-1;
-    // Reject a second large extremum or a self-crossing sketch.
-    const legs=[ps.slice(0,mid+1),ps.slice(mid).reverse()];
-    for(const leg of legs){
-      let top=leg[0].y*sign;
-      for(const p of leg){
-        if(top-p.y*sign>.17*h)return null;
-        top=Math.max(top,p.y*sign);
-      }
-    }
-    const base=Duals.structure(d,object,cap?side:i?'right':'left'),id=M.id('turn');
-    const height=G.clamp(width*.42,24,Math.min(h*.6,105)),cx=(a.x+b.x)/2;
-    const y=cap?hi-height/2:lo+height/2;
-    const generator=cap?base.cap:base.cup;
-    const commands=[...base.commands,{type:'add',kind:'box',id,generator,x:cx,y,width:width+40,height}];
-    for(const [j,end] of [a,b].entries()){
-      const k=M.id('end'),port=[id,j?1-i:i];
-      commands.push({type:'add',kind:cap?'input':'output',id:k,object:j?base.other:object,x:end.x,y:end.y});
-      const point={x:end.x,y:y-sign*height/2};
-      const shape=legs[j].filter(p=>(p.y-point.y)*sign<0);shape.push(point);
-      if(!cap)shape.reverse();
-      const bends=shape.length>=3?sample(shape,true):[];
-      commands.push({type:'connect',id:M.id('w'),from:cap?[k,0]:port,to:cap?port:[k,0],bends});
-    }
-    if(!cap&&d.math.inputs.length){
-      const at=d.math.inputs.filter(k=>d.geometry.nodes[k].x<cx).length;
-      commands.push({type:'place_state',id,at});
-    }
-    const after=Rules.apply(d,commands);
-    M.ensure(Verification.inspect(after).valid||!Verification.inspect(d).valid,'This bend needs an explicit state order. Draw it in a separate tensor position.');
-    return {commands,keys:[id],title:cap?'Evaluation':'Coevaluation'};
+  const tolerance=()=>G.clamp(13/view.z,3,32);
+  function inkTurns(g){
+    return Duals.peaks(g.ink,tolerance(),g.anchor?(g.anchor.side==='to'?1:-1):0);
+  }
+  function foldedStroke(d,g){
+    const c={type:'draw_bends',object:g.inkObject,tolerance:tolerance(),
+      stroke:g.ink.map(({x,y})=>({x,y})),...(g.anchor?{end:g.anchor.end}:{})};
+    const plan=Duals.drawBends(d,c);
+    M.ensure(Verification.inspect(plan.after).valid,'The turns overlap another part of the starting row. Move the new stroke to one side.');
+    return {commands:[c],keys:plan.keys,title:plan.title,turn:true};
   }
   function strand(d,ps,object,free){
     const start=ps[0],end=ps.at(-1);
@@ -218,8 +199,9 @@ var Pen=(()=>{
       if(box){picker(box);return false;}
       let plan;
       if(!free&&StrandUI.settings.turns){
-        if(!g.anchor)plan=uTurn(d,ps,g.inkObject);
-        else{
+        const turns=inkTurns(g);
+        if(turns.length>1||turns.length===1&&!g.anchor)plan=foldedStroke(d,g);
+        else if(g.anchor){
           const a=g.anchor,cap=a.side==='to',end=ps.at(-1),height=cap?1:-1;
           const y=Math.max(...ps.map(p=>p.y*height)),span=Math.abs(end.x-g.p.x);
           // The first leg already exists when the pen starts on a loose

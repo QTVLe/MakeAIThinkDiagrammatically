@@ -127,6 +127,23 @@ var Verification=((K)=>{
     function sequence(groups=[]){
       const front=[...initial],steps=[],order=[],cuts=[],unused=new Set(operations.map(v=>v.n.id));
       let sourceIndex=0;
+      // An initial tensor row fixes the relative positions of sources.
+      // During factorization we can emit an independent source on the
+      // right first. Subtract widths on its left which have not yet been
+      // inserted. This only proposes a cut. The kernel must still match
+      // both embedded terms to the original ordered graphs by interchange.
+      let scheduled=placements;
+      if(groups.length&&placements.length>1){
+        const rank=id=>{
+          const index=groups.findIndex(g=>g.has(id));
+          return index===-1?groups.length:index;
+        };
+        scheduled=placements.map(({v,at},i)=>{
+          const group=rank(v.n.id);
+          for(let j=0;j<i;j++)if(rank(placements[j].v.n.id)>group)at-=placements[j].v.outs.length;
+          return {v,at,group};
+        }).sort((a,b)=>a.group-b.group);
+      }
       function take(v,k){
         const n=v.n;
         insist(unused.delete(n.id),'Repeated occurrence.');
@@ -139,8 +156,8 @@ var Verification=((K)=>{
         const pending=new Set(ids);
         cuts.push({front:[...front],index:steps.length});
         while(pending.size){
-          if(sourceIndex<placements.length){
-            const {v,at}=placements[sourceIndex++];
+          if(sourceIndex<scheduled.length){
+            const {v,at}=scheduled[sourceIndex++];
             insist(pending.delete(v.n.id),'The declared initial row must precede this context.');
             take(v,at);continue;
           }

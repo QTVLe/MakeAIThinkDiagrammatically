@@ -104,6 +104,15 @@ test('explain exposes one reconstructed inference only after the entire proof ch
   const global=K.explain(K.compare(one,t,q.end).proof,1);
   assert.equal(global.detail.law,'artin');assert.equal(global.detail.local,undefined);
 });
+test('an interchange certificate cannot be relabelled as a braid computation',()=>{
+  const t=signed([1,3],4),u=signed([3,1],4);
+  const p={format:K.version,signature:one,assumptions:[],start:t,end:u,steps:[
+    {rule:{law:'interchange'},result:u}
+  ]};
+  assert.equal(K.check(p).valid,true);
+  p.steps[0].rule.law='artin';assert.equal(K.check(p).valid,false);
+  p.steps[0].result=p.end=signed([1,1],4);assert.equal(K.check(p).valid,false);
+});
 test('an injected status, changed generator, missing endpoint or malformed order confers no authority',()=>{
   const s=J.start(M.sample()),original=structuredClone(s);
   const c={type:'rewrite',id:'slide:down:beta:01'};

@@ -17,7 +17,7 @@ const ruleStep={oneOf:[object({at,generator:str},['at','generator']),object({at,
 const side=object({inputs:array(str),outputs:array(str),steps:{...array(ruleStep),maxItems:256}},['inputs','steps','outputs']);
 const rule=object({format:{const:'weave-rule/1'},id:str,name:str,left:side,right:side},['format','id','name','left','right']);
 const commands={
-  rewrite:object({id:str},['id']),
+  rewrite:object({id:str,focus:str},['id']),
   object:object({id:str,label:str,color:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'}},['id','label','color']),
   generator:object({id:str,label:str,inputs:array(str),outputs:array(str)},['id','label','inputs','outputs']),
   add:object({id:str,kind:{enum:['input','output','box','braid']},...coord,object:str,generator:str,types:array(str),sign:{enum:[1,-1]},index:{type:'integer'},width:num,height:num,contact:{type:'boolean'},apex:{type:'boolean'}},['id','kind','x','y']),
@@ -29,6 +29,7 @@ const commands={
   order_sources:object({order:{...array(str),description:'All input boundary IDs in order, interleaved with every zero-input box without a pivot. Explicit initial tensor row for multiple states or scalars.'}},['order']),
   place_state:object({id:str,at:{type:['integer','null'],minimum:0,description:'Number of ordered inputs to the left of a zero-input state on the initial frontier. Null clears placement.'}},['id','at']),
   join_duals:object({ends:{...array(str),minItems:2,maxItems:2,uniqueItems:true,description:'Two adjacent boundary occurrence IDs. Outputs X, Xᴿ give evaluation. Inputs Xᴿ, X give coevaluation.'},apex:{type:'number',description:'Optional y coordinate of the turn.'}},['ends']),
+  draw_bends:object({object:str,end:str,tolerance:{type:'number',minimum:1,maximum:48},stroke:{...array(object(coord,['x','y'])),minItems:3,maxItems:1800}},['object','stroke']),
   pull_braid:object({id:str,dx:num,dy:num},['id','dx','dy']),
   shape_turn:object({id:str,apex:{type:'boolean'},x:{type:'number'},y:{type:'number'},width:{type:'number',minimum:56},height:{type:'number',minimum:24}},['id','x','y','width','height']),
   bend_wire:object({wire:str,mode:{enum:['cup','cap','snake']},side:{enum:['left','right']},span:{type:'number',minimum:46,maximum:1800},apex:num,tipX:num,tipY:num,stroke:{...array(object(coord,['x','y'])),minItems:2,maxItems:1800},trace:{...array({...array(num),minItems:2,maxItems:2}),minItems:47,maxItems:47},around:{enum:['outside','over','under'],description:'Rotate a free end around its earlier turn. Outside goes around the component. Over or under inserts an explicit braid with the indicated free leg.'}},['wire','mode','side']),
@@ -71,7 +72,7 @@ register('get_history','Read recent actors, revision numbers, edit classificatio
 register('edit_diagram','Submit ordered atomic commands. Use set_structures separately with human approval, dagger to form the adjoint, define_map to create components or decorate to insert on a wire. A construction starts a new calculation. For add, a box needs generator, boundary needs object and braid needs types [left,right] and sign ±1. Coordinates are centers. New IDs start with a letter, followed by letters, digits, _ or -. Re-read after any stale or busy response.',
   {...editFields,commands:{...array(commandSchema),minItems:1}},['revision','commands'],false);
 register('find_rewrites','List checked local transformations. An optional selection of occurrence or wire IDs restricts the results.',{ids:array(str)});
-register('apply_rewrite','Apply a current checked rewrite by the exact ID returned from find_rewrites. Always rechecked before committing.',{...editFields,id:str},['revision','id'],false);
+register('apply_rewrite','Apply a current checked rewrite by the exact ID returned from find_rewrites. Optional focus names the cup or cap being pulled in a snake. Always rechecked before committing.',{...editFields,id:str,focus:str},['revision','id'],false);
 register('capture_rule_side','Capture a supported region with ordered typed boundary and literal steps. By default uses human selection. Pass ids=[] for the whole diagram.',{ids:array(str)});
 register('find_rule_matches','Return exact ordered occurrences of a user axiom in one direction. Use adjoint true for the dagger consequence of that equation. Its original premise stays explicit. Optionally restrict to selected ids. Ask the human to choose if ambiguous.',{ruleId:str,direction,adjoint:{type:'boolean'},ids:array(str)},['ruleId','direction']);
 register('define_rule','Propose adding a literal typed user axiom. Requires browser review, including in direct mode. Use capture_rule_side to obtain the two sides.',{revision,rule,message},['revision','rule'],false);
